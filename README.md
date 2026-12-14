@@ -581,17 +581,6 @@ with the tags `X.Y.Z`, `X.Y`, `X` and `latest`. The OCI labels `org.opencontaine
 docker buildx imagetools inspect ghcr.io/apalala-sprl/pathos:2.0.3
 ```
 
-## Environments (Apalala)
-
-Gitea builds and publishes the image to the internal registry; Komodo pulls it and runs the
-container. **Test** (s10, stack `pathos-test`) follows every push to `main` (`latest`).
-**Validation** (s14, `pathos-valid`) and **production** (s13, `pathos-prod`) are manual
-workflows (*Déploiement validation*, *Déploiement production*) that take a version already
-published by a `vX.Y.Z` tag and move the internal `valid` or `prod` tag onto it; production
-only accepts the version currently in validation, then publishes the public image. Secrets:
-`REGISTRY_USERNAME` / `REGISTRY_TOKEN`, `KOMODO_API_KEY` / `KOMODO_API_SECRET`,
-`PUBLIC_REGISTRY_USERNAME` / `PUBLIC_REGISTRY_TOKEN`.
-
 ## License
 
 Pathos is licensed under the [PolyForm Shield License 1.0.0](LICENSE.md).
