@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin"><a href="/machines">Machines</a><span aria-hidden="true">/</span><strong>{{ m.name }}</strong></nav>
+<section class="page-head">
+  <div>
+    <h1>{{ m.name }} <span class="mono hint">{{ m.address }}</span></h1>
+    <p class="page-lead">{% if m.network == "internet" %}Internet{% else %}Réseau local{% endif %} · {% if m.origin == "scan" %}découverte{% else %}déclarée{% endif %}{% if let Some(os) = m.os_name %} · {{ os }}{% endif %}{% if !m.description.is_empty() %} · {{ m.description }}{% endif %}</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Classification</div>
+  <div class="card-body">
+    <p><strong>{{ class.values }}</strong> <span class="hint small">{{ class.origin }}</span>{% if !class.edit.level.is_empty() %} <button type="button" class="small" data-action="context-override" data-level="{{ class.edit.level }}" data-key="{{ class.edit.key }}" data-label="{{ class.edit.label }}" data-importance="{{ class.edit.importance }}" data-exposure="{{ class.edit.exposure }}" data-own="{{ class.edit.own }}">{% if class.edit.own %}Valeurs propres{% else %}Surcharger{% endif %}</button>{% endif %}</p>
+    <p class="hint small">{% if class.applications.is_empty() %}Aucune application ne l'atteint (ni lien, ni conteneur rattaché) : elle prend ses valeurs propres, sinon le défaut de l'organisation.{% else %}Applications : {{ class.applications }}.{% endif %}</p>
+    {% if !cap.is_empty() %}<p class="hint small">L'exposition saisie sur cette machine ({{ cap }}) plafonne celle de ses conteneurs qui n'en ont pas de saisie ; elle ne la relève jamais.</p>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Accès</div>
+  <form class="card-body settings-form" data-form="machine" data-machine="{{ m.id }}" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" value="{{ m.name }}" maxlength="120"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Description</span><input name="description" value="{{ m.description }}" maxlength="500"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Compte d'accès</span>
+      <select name="account"{% if !can_write %} disabled{% endif %}><option value="">aucun</option>{% for a in accounts %}<option value="{{ a.id }}"{% if self.is_account(a.id) %} selected{% endif %}>{{ a.name }} ({{ a.username }})</option>{% endfor %}</select>
+    </label>
+    <label class="field"><span>Port SSH</span><input name="ssh_port" type="number" min="1" max="65535" value="{{ m.ssh_port }}"{% if !can_write %} disabled{% endif %}></label>
+    <p class="hint">Clé d'hôte épinglée : <span class="mono">{% if let Some(k) = m.host_key %}{{ k }}{% else %}aucune (épinglée à la prochaine connexion){% endif %}</span>. Une clé différente fait refuser la connexion.</p>
+    {% if can_write %}<div class="actions">
+      <button type="submit" class="primary">Enregistrer</button>
+      {% if m.account_id.is_some() %}<button type="button" data-action="machine-scan">Scanner maintenant</button>{% endif %}
+      {% if m.host_key.is_some() %}<button type="button" data-action="machine-forget">Oublier la clé d'hôte</button>{% endif %}
+      <button type="button" class="danger" data-action="machine-delete">Supprimer la machine</button>
+    </div>{% endif %}
+    {% if let Some(e) = m.scan_error %}<p class="st-failed small">Dernier scan : {{ e }}</p>{% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Vulnérabilités{% if let Some(s) = m.scanner %} <span class="hint small">(par {{ s }})</span>{% endif %}</span><span class="count">{{ vulns.len() }}</span></div>
+  {% if vulns.is_empty() %}<p class="empty">{% if m.scanned_at.is_some() %}Aucune vulnérabilité trouvée{% if m.packages == 0 %} (aucun paquet relevé){% endif %}.{% else %}Pas encore scannée.{% endif %}</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Vulnérabilité</th><th>Sévérité</th><th>Paquet</th><th>Version</th><th>Corrigée en</th><th>Source</th></tr></thead>
+      <tbody>
+        {% for v in vulns %}
+        <tr>
+          <td class="mono small">{% if let Some(c) = v.cve %}<a href="/?q={{ c|urlencode }}">{{ c }}</a>{% if c != &v.id %} <span class="hint">{{ v.id }}</span>{% endif %}{% else %}{{ v.id }}{% endif %}{% if !v.summary.is_empty() %}<div class="hint small">{{ v.summary }}</div>{% endif %}</td>
+          <td><span class="tag">{{ v.severity }}</span></td>
+          <td class="mono small">{{ v.package }}</td><td class="mono small">{{ v.version }}</td><td class="mono small">{{ v.fixed }}</td><td class="small">{{ v.source }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <p class="card-body hint small">{{ m.packages }} paquet(s) relevé(s), {{ m.containers }} conteneur(s).</p>
+</section>
+
+{% if !containers.is_empty() %}
+<section class="card">
+  <div class="card-bar">Conteneurs</div>
+  <ul class="card-body tree">
+    {% for c in containers %}<li><span class="mono">{{ c.name }}</span> — <span class="mono">{{ c.image }}</span> <span class="hint small">{{ c.state }}</span>{% if let Some(s) = c.sbom %} · <a href="/sbom/{{ s }}">SBOM de l'image</a>{% endif %}
+      <div class="small">{{ c.class.values }} <span class="hint">{{ c.class.origin }}{% if !c.class.applications.is_empty() %} · applications : {{ c.class.applications }}{% endif %}</span>{% if !c.class.edit.level.is_empty() %} <button type="button" class="small" data-action="context-override" data-level="{{ c.class.edit.level }}" data-key="{{ c.class.edit.key }}" data-label="{{ c.class.edit.label }}" data-importance="{{ c.class.edit.importance }}" data-exposure="{{ c.class.edit.exposure }}" data-own="{{ c.class.edit.own }}">{% if c.class.edit.own %}Valeurs propres{% else %}Surcharger{% endif %}</button>{% endif %}</div></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

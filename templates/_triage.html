@@ -1,0 +1,7 @@
+<td class="triage-cell" data-triage="{{ row.triage.cve }}">
+  <select class="triage-select status-{% if row.triage.status.is_empty() %}none{% else %}{{ row.triage.status }}{% endif %}" aria-label="Décision pour {{ row.triage.cve }}">
+    <option value=""{% if row.triage.status.is_empty() %} selected{% endif %}>À trier</option>
+    {% for o in row.triage.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+  </select>
+  <input class="triage-note" type="text" value="{{ row.triage.note }}" placeholder="Note…" maxlength="2000" aria-label="Note de triage pour {{ row.triage.cve }}">
+</td>

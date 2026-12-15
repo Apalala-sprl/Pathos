@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Couches</h1>
+    <p class="page-lead">Chaque paquet vulnérable est rangé dans une couche : <strong>OS</strong> (paquets du système de l'image), <strong>conteneur</strong> (image de base, runtimes et serveurs : JDK, Tomcat, Node, PHP…) ou <strong>application</strong> (code et dépendances de l'application). Pathos décide d'après le type de paquet, le chemin du fichier et l'origine de la couche d'image ; une règle ci-dessous l'emporte toujours, sans attendre de nouveau scan.</p>
+  </div>
+</section>
+{% let admin_tab = "layers" %}
+{% include "_admin_nav.html" %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Nouvelle règle</div>
+    <form class="card-body stack" data-form="layer-rule" autocomplete="off">
+      <label class="field"><span>Dépôt ECR <span class="hint">(vide : toutes les images)</span></span>
+        <input name="repository" maxlength="256" placeholder="ex. portal/front" spellcheck="false">
+      </label>
+      <label class="field"><span>Préfixe de chemin</span>
+        <input name="path_prefix" maxlength="512" placeholder="ex. /usr/local/tomcat/webapps" spellcheck="false" class="mono">
+      </label>
+      <label class="field"><span>Type de paquet <span class="hint">(valeur Inspector : JAR, NPM, GOBINARY, DPKG…)</span></span>
+        <input name="package_manager" maxlength="32" placeholder="facultatif" spellcheck="false" class="mono">
+      </label>
+      <label class="field"><span>Couche</span>
+        <select name="layer">{% for (v, l) in layers %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      </label>
+      <label class="field"><span>Justification</span>
+        <input name="note" maxlength="500" placeholder="ex. l'application est déployée dans webapps">
+      </label>
+      <div class="actions"><button type="submit" class="primary">Ajouter</button></div>
+      <p class="hint">Il faut un préfixe de chemin ou un type de paquet. La règle la plus précise s'applique : un dépôt nommé avant toutes les images, puis le préfixe le plus long, puis le type de paquet.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">Origine des couches d'image</div>
+    <div class="card-body stack">
+      <p>{{ images_read }} image(s) lue(s){% if images_read > 0 %}, dernière lecture le {{ last_read }} UTC{% endif %}.</p>
+      <p class="hint">Pathos lit le manifeste de chaque image dans ECR (<code>ecr:BatchGetImage</code>, sans télécharger de couche). Une couche partagée par des images de plusieurs dépôts vient de l'image de base, comme tout ce qui est en dessous ; le reste a été ajouté par l'application. La lecture se fait après chaque scan ; vous pouvez la relancer ici.</p>
+      <div class="actions"><button type="button" data-action="image-layers-refresh">Relire les manifestes</button></div>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-bar">Règles ({{ rules.len() }})</div>
+  <div class="card-body">
+    {% if rules.is_empty() %}
+    <p class="hint">Aucune règle : la classification automatique s'applique partout.</p>
+    {% else %}
+    <table class="layer-table">
+      <thead><tr><th>N°</th><th>Dépôt</th><th>Chemin</th><th>Type</th><th>Couche</th><th>Justification</th><th>Auteur</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="mono">{% if let Some(x) = r.repository %}{{ x }}{% else %}<span class="hint">toutes</span>{% endif %}</td>
+          <td class="mono">{% if let Some(x) = r.path_prefix %}{{ x }}{% endif %}</td>
+          <td class="mono">{% if let Some(x) = r.package_manager %}{{ x }}{% endif %}</td>
+          <td><span class="layer layer-{{ r.layer.as_str() }}">{{ r.layer.label() }}</span>{% let c = self.conflict_text(r.id) %}{% if !c.is_empty() %}<div class="alert danger small">En conflit avec {{ c }}</div>{% endif %}</td>
+          <td>{{ r.note }}</td>
+          <td class="small">{{ r.created_by }}</td>
+          <td><button type="button" class="danger small" data-action="layer-rule-delete" data-id="{{ r.id }}">Supprimer</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

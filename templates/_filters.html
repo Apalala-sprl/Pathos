@@ -1,0 +1,109 @@
+<details class="card filters"{% if filters.active %} open{% endif %}>
+  <summary class="card-bar row-head">
+    <span class="filters-title">Filtres{% if filters.active %} <span class="count">actifs</span>{% endif %}</span>
+    {% if filters.active %}<a class="reset" href="{{ filters.action }}">Réinitialiser</a>{% endif %}
+  </summary>
+  <form class="filters-body" method="get" action="{{ filters.action }}">
+    <fieldset class="chips-field">
+      <legend>Sévérité</legend>
+      {% for s in filters.sev %}
+      <label class="chip-check sev-{{ s.value|lower }}">
+        <input type="checkbox" name="severity" value="{{ s.value }}"{% if s.selected %} checked{% endif %}>
+        <span>{{ s.label }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <fieldset class="chips-field">
+      <legend>Couche</legend>
+      {% for l in filters.layers %}
+      <label class="chip-check layer-{{ l.value }}">
+        <input type="checkbox" name="layer" value="{{ l.value }}"{% if l.selected %} checked{% endif %}>
+        <span>{{ l.label }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% if !filters.sources.is_empty() %}
+    <fieldset class="chips-field">
+      <legend>Source</legend>
+      {% for s in filters.sources %}
+      <label class="chip-check">
+        <input type="checkbox" name="source" value="{{ s.value }}"{% if s.selected %} checked{% endif %}>
+        <span>{{ s.label }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if !filters.labels.is_empty() %}
+    <label class="field compact"><span>Étiquette</span>
+      <select name="label">
+        <option value="">Toutes</option>
+        {% for l in filters.labels %}<option value="{{ l.0 }}"{% if l.1 %} selected{% endif %}>{{ l.0 }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if !filters.applications.is_empty() %}
+    <label class="field compact"><span>Application</span>
+      <select name="application">
+        <option value="">Toutes</option>
+        {% for a in filters.applications %}<option value="{{ a.0 }}"{% if a.2 %} selected{% endif %}>{{ a.1 }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if !filters.entities.is_empty() %}
+    <label class="field compact"><span>Entité</span>
+      <select name="entity">
+        <option value="">Toutes</option>
+        {% for e in filters.entities %}<option value="{{ e.0 }}"{% if e.2 %} selected{% endif %}>{{ e.1 }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if !filters.reveals.is_empty() %}
+    <fieldset class="chips-field">
+      <legend>Afficher seulement</legend>
+      {% for r in filters.reveals %}
+      <label class="chip-check">
+        <input type="checkbox" name="reveal" value="{{ r.value }}"{% if r.selected %} checked{% endif %}>
+        <span>{{ r.label }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <div class="filter-fields">
+      {% if filters.show_triage %}
+      <label class="field"><span>Triage</span>
+        <select name="triage">
+          {% for t in filters.triage %}<option value="{{ t.value }}"{% if t.selected %} selected{% endif %}>{{ t.label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      {% if !filters.assets.is_empty() %}
+      <label class="field"><span>Type d'actif</span>
+        <select name="asset">
+          {% for a in filters.assets %}<option value="{{ a.value }}"{% if a.selected %} selected{% endif %}>{{ a.label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label class="field grow"><span>Recherche</span>
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="CVE, paquet, chemin, note…" maxlength="200">
+      </label>
+      <label class="field"><span>Dépôt ECR</span>
+        <input type="search" name="repo" value="{{ filters.repo }}" placeholder="ex. portal/api" maxlength="200">
+      </label>
+      {% if filters.show_risk %}
+      <label class="field compact"><span>Risque min.</span>
+        <input type="number" name="risk_min" value="{{ filters.risk_min }}" min="0" max="100" step="any" inputmode="decimal" placeholder="0–100" title="Ne s'applique qu'aux CVE dont le contexte est renseigné ; les autres sont comptées à part">
+      </label>
+      <label class="chip-check" title="Importance ou exposition à la classification par défaut de l'organisation">
+        <input type="checkbox" name="context" value="default"{% if filters.context_default %} checked{% endif %}>
+        <span>Contexte non renseigné</span>
+      </label>
+      {% endif %}
+      {% if !filters.sort.is_empty() %}<input type="hidden" name="sort" value="{{ filters.sort }}">{% endif %}
+      {% if !filters.dir.is_empty() %}<input type="hidden" name="dir" value="{{ filters.dir }}">{% endif %}
+      <button type="submit" class="primary">Filtrer</button>
+    </div>
+  </form>
+</details>
+{% if filters.show_risk && filters.risk_hidden > 0 %}
+<p class="alert warn risk-banner" role="status">{{ filters.risk_hidden }} CVE au contexte non renseigné ne sont pas filtrées par le risque : leur score repose sur la classification par défaut. <a href="{{ filters.risk_hidden_href }}">Les afficher</a></p>
+{% endif %}

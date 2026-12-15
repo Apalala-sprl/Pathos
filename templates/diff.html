@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Différentiel</h1>
+    <p class="page-lead">Comparaison des deux derniers scans réussis. Une CVE déjà triée qui réapparaît compte comme <strong>nouvelle</strong> : un retour est une nouvelle vulnérabilité.</p>
+  </div>
+</section>
+
+{% if !available %}
+<section class="card empty-state">
+  <h2>Pas encore de comparaison</h2>
+  <p>Il faut deux scans réussis. Lancez un nouveau scan depuis la page <a href="/scans">Scans</a>.</p>
+</section>
+{% else %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar row-head"><span>Nouvelles</span><span class="count">{{ new.len() }}</span></div>
+    {% if new.is_empty() %}<p class="empty">Aucune nouvelle CVE.</p>{% else %}
+    <table class="data">
+      <thead><tr><th>CVE</th><th class="num">Sévérité</th><th>Triage</th></tr></thead>
+      <tbody>
+        {% for c in new %}
+        <tr class="clickable" data-cve="{{ c.cve }}" tabindex="0">
+          <td><span class="badge-new">NEW</span> <span class="mono strong">{{ c.cve }}</span></td>
+          <td class="num"><span class="sev sev-{{ c.sev_class }}">{{ c.severity }}</span></td>
+          <td><span class="pill tri-{{ c.triage_class }}">{{ c.triage }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-bar row-head"><span>Disparues</span><span class="count">{{ gone.len() }}</span></div>
+    {% if gone.is_empty() %}<p class="empty">Aucune CVE disparue.</p>{% else %}
+    <table class="data">
+      <thead><tr><th>CVE</th><th class="num">Sévérité</th><th>Triage</th></tr></thead>
+      <tbody>
+        {% for c in gone %}
+        <tr><td class="mono">{{ c.cve }}{% if c.out_of_scope %} <span class="pill muted" title="Ses machines sont sorties du périmètre Defender : elle n'est pas corrigée">hors périmètre</span>{% endif %}</td><td class="num"><span class="sev sev-{{ c.sev_class }}">{{ c.severity }}</span></td><td><span class="pill tri-{{ c.triage_class }}">{{ c.triage }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Variation d'usage par image</span><span class="count">{{ usage.len() }}</span></div>
+  {% if usage.is_empty() %}<p class="empty">Aucun changement d'usage.</p>{% else %}
+  <table class="data">
+    <thead><tr><th>Image</th><th>Empreinte</th><th class="num">Avant</th><th class="num">Après</th><th class="num">Δ</th></tr></thead>
+    <tbody>
+      {% for u in usage %}
+      <tr><td class="mono">{{ u.repo }}</td><td class="mono small">{{ u.short_hash }}</td><td class="num">{{ u.old }}</td><td class="num">{{ u.new }}</td><td class="num delta {% if u.up %}up{% else %}down{% endif %}">{{ u.delta }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

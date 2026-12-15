@@ -1,0 +1,17 @@
+<form class="card-body code-search" method="get" action="/code/search">
+  <input type="hidden" name="project" value="{{ criteria.project }}">
+  <div class="code-search-main">
+    <input type="search" name="text" value="{{ criteria.text }}" maxlength="200" spellcheck="false" placeholder="Texte à chercher dans le code…" aria-label="Texte à chercher">
+    <button type="submit" class="primary">Chercher</button>
+  </div>
+  <details class="code-search-more"{% if !criteria.import.is_empty() || !criteria.call.is_empty() || !criteria.ext.is_empty() %} open{% endif %}>
+    <summary>Critères avancés</summary>
+    <div class="code-search-grid">
+      <label class="field"><span>Chemin contient</span><input name="path" value="{{ criteria.path }}" maxlength="200" spellcheck="false" placeholder="src/main/java"></label>
+      <label class="field"><span>Extensions</span><input name="ext" value="{{ criteria.ext }}" maxlength="200" spellcheck="false" placeholder="java, kt"></label>
+      <label class="field"><span>Importe</span><input name="import" value="{{ criteria.import }}" maxlength="200" spellcheck="false" placeholder="org.springframework.web"></label>
+      <label class="field"><span>Appelle la fonction</span><input name="call" value="{{ criteria.call }}" maxlength="200" spellcheck="false" placeholder="yaml.load"></label>
+      <label class="check"><input type="checkbox" name="case"{% if criteria.case %} checked{% endif %}> Respecter la casse</label>
+    </div>
+  </details>
+</form>

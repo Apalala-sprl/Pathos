@@ -1,0 +1,13 @@
+/target
+/data
+.env
+*.db
+*.db-wal
+*.db-shm
+secret.key
+initial-admin-password
+# Archive d'origine (application Python) : ne quitte pas le poste.
+exigences.txt
+
+# Index codegraph (local)
+.codegraph-wsl/

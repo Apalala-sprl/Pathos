@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Pathos — rapport par image — {{ generated }}</title>
+  <link rel="stylesheet" href="/static/print.css?v={{ crate::views::asset_v() }}">
+  <script src="/static/app.js?v={{ crate::views::asset_v() }}" defer></script>
+</head>
+<body class="print">
+  <header class="report-head">
+    <div>
+      <div class="kicker">Pathos · by Apalala</div>
+      <h1>Vulnérabilités par image</h1>
+      <p>{{ scan }} · généré le {{ generated }} · {{ rows.len() }} images · {{ cve_total }} CVE (comptées par image){% if filtered %} · <strong>vue filtrée</strong>{% endif %}</p>
+    </div>
+    <button type="button" class="no-print" data-action="print">Imprimer / enregistrer en PDF</button>
+  </header>
+
+  {% for img in rows %}
+  <section class="image">
+    <h2><span class="mono">{{ img.repo }}</span> <span class="sev sev-{{ img.sev_class }}">{{ img.sev_max }}</span></h2>
+    <p class="meta">
+      <span class="mono">sha256:{{ img.hash }}</span><br>
+      tags : {% for t in img.tags %}<span class="mono">{{ t }}</span>{% if !loop.last %}, {% endif %}{% else %}—{% endfor %}
+      · conteneurs : {{ img.in_use }}{% if !img.lambdas.is_empty() %} · Lambda : {{ img.lambdas|join(", ") }}{% endif %} · dernier usage : {{ img.last_in_use }} · {{ img.cve_count }} CVE · {{ img.artefact_count }} artéfacts
+    </p>
+    {% for a in img.artefacts %}
+    <div class="artefact">
+      <h3><span class="mono">{{ a.name }}</span> — {{ a.cves.len() }} CVE
+        {% if !a.packages.is_empty() %}<small>({% for (n, v) in a.packages %}{{ n }} {{ v }}{% if !loop.last %}, {% endif %}{% endfor %})</small>{% endif %}
+      </h3>
+      <table>
+        <thead><tr><th>CVE</th><th>Sévérité</th><th>Triage</th><th>Note</th><th>Chemins</th></tr></thead>
+        <tbody>
+          {% for c in a.cves %}
+          <tr>
+            <td class="mono">{{ c.cve }}</td>
+            <td><span class="sev sev-{{ c.sev_class }}">{{ c.severity }}</span></td>
+            <td>{{ c.triage }}</td>
+            <td>{{ c.note }}</td>
+            <td class="mono small">{% for p in c.paths %}{{ p }}{% if !loop.last %}<br>{% endif %}{% endfor %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </section>
+  {% else %}
+  <p>Aucune image.</p>
+  {% endfor %}
+</body>
+</html>

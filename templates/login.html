@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Connexion · Pathos</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ crate::views::asset_v() }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ crate::views::asset_v() }}">
+  <script src="/static/theme.js?v={{ crate::views::asset_v() }}"></script>
+</head>
+<body>
+  <main class="auth-screen">
+    <div class="auth-shell">
+      <div class="auth-lockup">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="4"/>
+          <path d="M16 34h8l5-13 7 24 5-15 3 4h4" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="name">Pathos</div>
+          <div class="by">by Apalala</div>
+        </div>
+      </div>
+      <form class="auth-card auth-step" method="post" action="/login">
+        <div>
+          <h1 class="auth-title">Connexion</h1>
+          <p class="auth-step-hint">Vulnérabilités du parc : images, conteneurs et machines.</p>
+        </div>
+        {% if let Some(e) = error %}<p class="alert danger" role="alert">{{ e }}</p>{% endif %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="auth-field">
+          <label for="username">Identifiant</label>
+          <input id="username" name="username" type="text" autocomplete="username" required value="{{ username }}" autofocus>
+        </div>
+        <div class="auth-field">
+          <label for="password">Mot de passe</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        {% if self.has_ldap() %}
+        <div class="auth-field">
+          <label for="directory">Compte</label>
+          <select id="directory" name="directory">
+            <option value="">Compte Pathos</option>
+            {% for c in choices %}{% if c.2 == "ldap" %}<option value="{{ c.0 }}">Annuaire de {{ c.1 }}</option>{% endif %}{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <button type="submit" class="primary auth-primary">Se connecter</button>
+        {% for c in choices %}{% if c.2 == "oidc" %}
+        <a class="button auth-sso" href="/auth/oidc/{{ c.0 }}?next={{ next|urlencode }}">Se connecter avec {{ c.1 }}</a>
+        {% endif %}{% endfor %}
+      </form>
+    </div>
+  </main>
+</body>
+</html>

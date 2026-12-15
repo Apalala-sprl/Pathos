@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Code</h1>
+    <p class="page-lead">Le code de tous les projets des connecteurs (SonarQube, GitLab, Gitea), liés ou non à une image, gardé dans l'index de Pathos : arborescence, README, fichiers et recherche sur plusieurs critères à la fois. L'index n'est relu que si le code a changé.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Chercher dans tous les projets</div>
+  {% include "_code_search_form.html" %}
+</section>
+
+<section class="card"{% if any_running %} data-index-running="1"{% endif %}>
+  <div class="card-bar row-head">
+    <span>Projets <span class="count">{{ projects.len() }}</span></span>
+    <span class="actions">
+      <nav class="scope-filter" aria-label="Projets affichés">
+        <a href="/code"{% if !linked_only %} aria-current="true"{% endif %}>Tous ({{ total }})</a>
+        <a href="/code?scope=linked"{% if linked_only %} aria-current="true"{% endif %}>Liés à une image ({{ linked }})</a>
+      </nav>
+      <label class="check small" title="Markdown, images, PDF… affichés comme du code"><input type="checkbox" data-action="code-source-only"{% if source_only %} checked{% endif %}> Tout afficher comme du code</label>
+      <a class="button small" href="/code?refresh=1{% if linked_only %}&amp;scope=linked{% endif %}" title="Liste lue le {{ catalog_at }}">Relire la liste</a>
+    </span>
+  </div>
+  {% for e in catalog_errors %}<p class="card-body st-failed small">{{ e }}</p>{% endfor %}
+  {% if projects.is_empty() %}
+  {% if linked_only %}
+  <p class="empty">Aucun projet lié à une image. Ajoutez des liens dans <a href="/projects">Projets</a>.</p>
+  {% else %}
+  <p class="empty">Aucun projet. Configurez <a href="/admin/sonarqube">SonarQube</a>, <a href="/admin/gitlab">GitLab</a> ou <a href="/admin/gitea">Gitea</a>.</p>
+  {% endif %}
+  {% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Projet</th><th>Source</th><th>Images</th><th>Index</th><th></th></tr></thead>
+      <tbody>
+        {% for row in projects %}
+        <tr>
+          <td><a href="{{ row.url }}"><strong>{{ row.project.name }}</strong></a> <span class="mono small hint">{{ row.project.key }}</span></td>
+          <td>{{ row.project.source }}</td>
+          <td class="mono small">{% if row.project.repositories.is_empty() %}<span class="hint">—</span>{% else %}{{ row.project.repositories|join(", ") }}{% endif %}</td>
+          <td class="small">{% if row.index.running %}<span class="spinner" aria-hidden="true"></span> {% endif %}{{ row.index.text }}{% if let Some(e) = row.index.error %}<div class="st-failed">{{ e }}</div>{% endif %}</td>
+          <td class="row-actions">
+            <button type="button" class="small" data-action="code-index" data-project="{{ row.project.key }}"{% if row.index.running %} disabled{% endif %}>Mettre à jour</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

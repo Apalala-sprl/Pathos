@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Applications</h1>
+    <p class="page-lead">Une application porte l'importance (1 à 10) et l'exposition ; son code, ses images, les conteneurs qui les exécutent et leurs machines en héritent, et chacun peut les surcharger. Ce qui n'est rattaché à aucune application prend ses valeurs propres, sinon la classification par défaut de l'organisation (importance {{ defaults.importance }}, exposition {{ defaults.exposure.label() }}).</p>
+  </div>
+</section>
+
+{% if !prefill.key.is_empty() %}
+<p class="alert warn" role="status">Rattacher {{ prefill.level_label()|lower }} <span class="mono">{{ prefill.key }}</span> : ouvrez l'application voulue, le formulaire « Rattacher » de sa fiche est prérempli{% if rows.is_empty() %} (créez d'abord une application){% endif %}.</p>
+{% endif %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Applications de l'organisation</span><span class="count">{{ rows.len() }}</span></div>
+  {% if rows.is_empty() %}<p class="empty">Aucune application : tout prend la classification par défaut de l'organisation.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data applications">
+      <thead><tr><th>Application</th><th class="num">Importance</th><th>Exposition</th><th class="num">Codes</th><th class="num">Images</th><th class="num">Conteneurs</th><th class="num">Machines</th><th class="num">SBOM</th><th>CVE ouvertes</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="/applications/{{ r.id }}{{ prefill.query() }}" class="strong">{{ r.name }}</a>{% if !r.description.is_empty() %}<div class="hint small">{{ r.description }}</div>{% endif %}</td>
+          <td class="num">{{ r.importance }}</td>
+          <td class="small">{{ r.exposure }}</td>
+          <td class="num">{{ r.counts.code }}</td>
+          <td class="num">{{ r.counts.image }}</td>
+          <td class="num">{{ r.counts.container }}</td>
+          <td class="num">{{ r.counts.machine }}</td>
+          <td class="num">{{ r.counts.sbom }}</td>
+          <td>{% let open = r.open %}{% include "_app_severities.html" %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+{% if can_write %}
+<section class="card">
+  <div class="card-bar">Créer une application</div>
+  <form class="card-body settings-form" data-form="new-application" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="120"></label>
+    <label class="field"><span>Description</span><input name="description" maxlength="2000"></label>
+    <label class="field"><span>Importance</span>
+      <select name="importance"><option value="">Défaut de l'organisation ({{ defaults.importance }})</option>{% for c in importances %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <label class="field"><span>Exposition</span>
+      <select name="exposure"><option value="">Défaut de l'organisation ({{ defaults.exposure.label() }})</option>{% for c in exposures %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <div class="actions"><button type="submit" class="primary">Créer</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

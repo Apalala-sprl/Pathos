@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Jetons d'API</h1>
+    <p class="page-lead">Un jeton par usage (CI, script, outil), limité à cette organisation et à ses portées. Sa valeur n'est montrée qu'une fois ; Pathos n'en garde que l'empreinte. Chaque appel est consigné au journal d'audit sous le nom du jeton.</p>
+  </div>
+</section>
+{% let admin_tab = "tokens" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Jetons</span><span class="count">{{ tokens.len() }}</span></div>
+  {% if tokens.is_empty() %}<p class="empty">Aucun jeton.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Nom</th><th>Portées</th><th>Créé</th><th>Expire</th><th>Dernier usage</th><th>État</th>{% if can_write %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for t in tokens %}
+        <tr data-token="{{ t.id }}">
+          <td class="strong">{{ t.name }}</td>
+          <td class="mono small">{{ t.scopes }}</td>
+          <td class="mono small">{{ t.created_at|truncate(10) }} · {{ t.created_by }}</td>
+          <td class="mono small">{% if let Some(e) = t.expires_at %}{{ e|truncate(10) }}{% else %}—{% endif %}</td>
+          <td class="mono small">{% if let Some(u) = t.last_used_at %}{{ u|truncate(16) }}{% else %}jamais{% endif %}</td>
+          <td>{% if t.revoked %}<span class="pill st-danger">révoqué</span>{% else %}<span class="pill st-ok">actif</span>{% endif %}</td>
+          {% if can_write %}<td class="row-actions">{% if !t.revoked %}<button type="button" class="danger" data-action="token-revoke" data-name="{{ t.name }}">Révoquer</button>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-token" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="80" placeholder="CI de l'équipe Paiement"></label>
+    <fieldset class="field choice"><legend>Portées</legend>
+      {% for s in scopes %}<label><input type="checkbox" name="scope" value="{{ s.0 }}"> <strong class="mono">{{ s.0 }}</strong> <span class="hint">— {{ s.1 }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="field"><span>Expiration (facultative)</span><input name="expires" type="date"></label>
+    <div class="actions"><button type="submit" class="primary">Créer le jeton</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="/static/highlight.min.js?v={{ layout.v }}" defer></script>{% endblock %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin"><a href="/code">Code</a><span aria-hidden="true">/</span><strong>Recherche</strong></nav>
+
+<section class="card">
+  <div class="card-bar">Recherche multicritère <span class="hint">— tous les critères remplis doivent être vérifiés</span></div>
+  <form class="card-body code-search" method="get" action="/code/search">
+    <div class="code-search-main">
+      <select name="project" aria-label="Projet">
+        <option value="">Tous les projets</option>
+        {% for p in projects %}<option value="{{ p.key }}"{% if p.key == criteria.project %} selected{% endif %}>{{ p.name }} ({{ p.source }})</option>{% endfor %}
+      </select>
+      <input type="search" name="text" value="{{ criteria.text }}" maxlength="200" spellcheck="false" placeholder="Texte à chercher dans le code…" aria-label="Texte à chercher">
+      <button type="submit" class="primary">Chercher</button>
+    </div>
+    <div class="code-search-grid">
+      <label class="field"><span>Chemin contient</span><input name="path" value="{{ criteria.path }}" maxlength="200" spellcheck="false" placeholder="src/main/java"></label>
+      <label class="field"><span>Extensions</span><input name="ext" value="{{ criteria.ext }}" maxlength="200" spellcheck="false" placeholder="java, kt"></label>
+      <label class="field"><span>Importe</span><input name="import" value="{{ criteria.import }}" maxlength="200" spellcheck="false" placeholder="org.springframework.web"></label>
+      <label class="field"><span>Appelle la fonction</span><input name="call" value="{{ criteria.call }}" maxlength="200" spellcheck="false" placeholder="yaml.load"></label>
+      <label class="check"><input type="checkbox" name="case"{% if criteria.case %} checked{% endif %}> Respecter la casse</label>
+    </div>
+    <p class="hint">La recherche porte sur l'index : fichiers sources et manifestes lus lors de la dernière mise à jour de chaque projet. « Importe » et « Appelle » utilisent l'analyse syntaxique (ast-grep), pas le texte brut.</p>
+  </form>
+</section>
+
+{% if searched %}
+<section class="card">
+  <div class="card-bar row-head"><span>Résultats</span><span class="count">{{ results.len() }}{% if truncated %}+{% endif %} fichier(s)</span></div>
+  {% if results.is_empty() %}
+  <p class="empty">Aucun fichier ne correspond à tous ces critères.</p>
+  {% else %}
+  {% if truncated %}<p class="card-body hint">Seuls les {{ results.len() }} premiers fichiers sont affichés : précisez les critères.</p>{% endif %}
+  <ul class="code-results">
+    {% for r in results %}
+    <li>
+      <div><a href="{{ r.url }}" class="mono">{{ r.result.path }}</a> <span class="hint small">{{ r.project_name }}</span></div>
+      {% if !r.result.lines.is_empty() %}
+      <ul>
+        {% for l in r.result.lines %}<li><a href="{{ r.url }}#L{{ l.line }}" class="mono small ln">{{ l.line }}</a> <span class="tag">{{ l.kind }}</span> <span class="mono small" data-hl="{{ r.result.path }}">{{ l.text }}</span></li>
+        {% endfor %}
+        {% if r.result.more > 0 %}<li class="hint small">… {{ r.result.more }} autre(s) ligne(s)</li>{% endif %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

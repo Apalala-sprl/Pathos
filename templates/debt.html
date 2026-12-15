@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Dette</h1>
+    <p class="page-lead">CVE actives sans décision. File de travail classée du plus urgent au moins urgent : sévérité, exploit public, puis nombre de conteneurs exposés.</p>
+  </div>
+</section>
+
+<section class="debt-hero card">
+  <div class="debt-total">
+    <div class="tile-label">À traiter</div>
+    <div class="debt-number">{{ total }}</div>
+    <div class="progress" role="progressbar" aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100" aria-label="Part des CVE triées">
+      <span data-pct="{{ progress }}"></span>
+    </div>
+    <div class="hint">{{ progress }} % du scan courant triés · {{ triaged }} décisions</div>
+  </div>
+  <ul class="debt-breakdown">
+    {% for b in bars %}
+    <li><a class="debt-sev" href="{{ b.href }}"><span class="sev sev-{{ b.class }}">{{ b.label }}</span><strong>{{ b.count }}</strong></a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>File de triage rapide</span><span class="hint">Statut puis note : enregistré immédiatement</span></div>
+  {% if rows.is_empty() %}
+  <p class="empty">Aucune dette : toutes les CVE du scan courant ont une décision.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data cve-table">
+      <thead><tr><th>CVE</th><th class="num">Sévérité</th><th class="num">Conteneurs</th><th>Paquets</th><th class="num">EPSS</th><th>Signaux</th><th>Triage</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="clickable" data-cve="{{ row.cve }}" tabindex="0">
+          <td class="cve-cell">{% if row.is_new %}<span class="badge-new">NEW</span> {% endif %}<span class="mono strong">{{ row.cve }}</span>{% if !row.title.is_empty() %}<span class="sub">{{ row.title }}</span>{% endif %}</td>
+          <td class="num"><span class="sev sev-{{ row.sev_class }}">{{ row.severity }}</span></td>
+          {% include "_states.html" %}
+          <td class="mono small">{{ row.packages }}{% if row.packages_more > 0 %} <span class="more">+{{ row.packages_more }}</span>{% endif %}</td>
+          <td class="num mono{% if row.epss_high %} hot{% endif %}">{{ row.epss }}{% if !row.epss_source.is_empty() %}<span class="src" title="Source de l'EPSS">{{ row.epss_source }}</span>{% endif %}</td>
+          <td class="signals">{% if row.exploit %}<span class="pill st-danger">Exploit</span>{% endif %}{% if row.fix %}<span class="pill st-ok">Fix</span>{% endif %}</td>
+          {% include "_triage.html" %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "_pager.html" %}
+  {% endif %}
+</section>
+{% endblock %}

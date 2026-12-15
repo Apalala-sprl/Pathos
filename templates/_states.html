@@ -1,0 +1,4 @@
+<td class="num states-cell">
+  <div>{{ row.containers }}</div>
+  <div class="states">{% for s in row.states %}<span class="pill tri-{{ s.class }}" title="{{ s.title }}">{{ s.count }} · {{ s.label }}</span>{% endfor %}</div>
+</td>

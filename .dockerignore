@@ -1,0 +1,13 @@
+target/
+.git/
+.gitea/
+docs/
+data/
+.env
+*.db
+*.db-*
+exigences.txt
+.specify/
+.claude/
+specs/
+.codegraph-wsl/

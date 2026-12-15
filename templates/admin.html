@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Administration</h1>
+    <p class="page-lead">Comptes d'accès à Pathos et options générales de l'instance. Réservé aux administrateurs ; chaque modification est tracée dans le journal.</p>
+  </div>
+</section>
+{% let admin_tab = "users" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar">Options générales</div>
+  <form class="card-body settings-form" data-form="options">
+    <fieldset class="field choice">
+      <legend>Score CVSS</legend>
+      <label><input type="checkbox" name="cvss_highest"{% if cvss_highest %} checked{% endif %}> <strong>Retenir le CVSS le plus élevé des sources</strong> <span class="hint">— AWS Inspector, ENISA (EUVD) et cve.org ; la sévérité est relevée d'autant</span></label>
+    </fieldset>
+    <p class="hint">Option décochée : le score d'AWS Inspector, à défaut celui d'ENISA, puis celui de cve.org. La source du score est affichée à côté de chaque valeur.</p>
+    <fieldset class="field choice">
+      <legend>Pré-traitement automatique</legend>
+      <label><strong>Valider la proposition à partir de</strong> <input type="number" name="auto_triage_threshold" min="0" max="100" step="5" value="{{ auto_triage_threshold }}" class="num-input" aria-describedby="auto-triage-hint"> % de confiance</label>
+    </fieldset>
+    <p class="hint" id="auto-triage-hint">0 : jamais, la proposition reste affichée en tête de la fiche vulnérabilité. Au-dessus du seuil, elle devient la décision de la CVE, signée « Pathos (pré-traitement) » avec sa justification, après chaque scan et chaque analyse du code ou des binaires. Une décision prise par une personne n'est jamais remplacée ; une décision automatique dont la proposition ne tient plus repasse dans la dette. Repères : 90 % plateforme ou noyau hors de cause, 85 % binaire analysé sans usage, 70 % serveur d'une image Lambda, 45 % absent du code source seul.</p>
+    <fieldset class="field choice">
+      <legend>SonarQube</legend>
+      <label><input type="checkbox" name="quality_gate"{% if quality_gate %} checked{% endif %}> <strong>Afficher la quality gate des projets liés</strong> <span class="hint">— pastille à côté de chaque projet GitLab, Gitea ou SonarQube, dans la fiche vulnérabilité › Usage dans le code</span></label>
+    </fieldset>
+    <p class="hint">Pathos interroge SonarQube avec la connexion d'<a href="/admin/sonarqube">Administration › SonarQube</a>{% if !sonar_configured %} (pas encore configurée : aucune pastille ne s'affiche){% endif %} ; le jeton ne quitte jamais le serveur. Un dépôt GitLab ou Gitea est rapproché de son projet SonarQube par son chemin (<span class="mono">groupe/depot</span> → <span class="mono">groupe_depot</span>, <span class="mono">groupe:depot</span>, <span class="mono">depot</span>, clé de l'import GitLab, ou même nom) ; une correspondance choisie sur la page <a href="/projects">Projets</a> prime.</p>
+    {% if copilot_available %}
+    <fieldset class="field choice">
+      <legend>Assistant IA</legend>
+      <label><input type="checkbox" name="copilot"{% if copilot %} checked{% endif %}> <strong>Utiliser Microsoft 365 Copilot</strong> <span class="hint">— ajoute un bouton « Demander à Copilot » à côté de la description, dans la fiche vulnérabilité</span></label>
+    </fieldset>
+    <p class="hint">Le bouton ouvre <span class="mono">{{ copilot_url }}</span> dans le navigateur de l'utilisateur avec la question « explique moi cette vulnérabilité: » suivie de la référence et de la description de la CVE. Pathos n'appelle pas Copilot lui-même ; seules ces données publiques partent vers Microsoft, ni les noms d'images ni les décisions de triage. L'utilisateur doit disposer d'un compte Microsoft 365.</p>
+    {% endif %}
+    <div class="actions"><button type="submit" class="primary">Enregistrer</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Utilisateurs</span><span class="count">{{ users.len() }}</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Identifiant</th><th>Rôle</th><th>Créé (UTC)</th><th>Mot de passe changé</th><th class="num">Sessions</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr data-user="{{ u.username }}">
+          <td class="mono strong">{{ u.username }}{% if u.is_self %} <span class="hint">(vous)</span>{% endif %}</td>
+          <td>{% if u.admin %}<span class="pill st-ok">Administrateur</span>{% else %}<span class="pill">Utilisateur</span>{% endif %}</td>
+          <td class="mono small">{{ u.created }}</td>
+          <td class="mono small">{{ u.password_changed }}</td>
+          <td class="num">{{ u.sessions }}</td>
+          <td class="row-actions">
+            <button type="button" data-action="user-password">Mot de passe</button>
+            {% if !u.is_self %}
+            {% if u.admin %}
+            <button type="button" data-action="user-admin" data-admin="0">Retirer admin</button>
+            {% else %}
+            <button type="button" data-action="user-admin" data-admin="1">Rendre admin</button>
+            {% endif %}
+            <button type="button" class="danger" data-action="user-delete">Supprimer</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Ajouter un utilisateur</div>
+  <form class="card-body settings-form" data-form="new-user" autocomplete="off">
+    <label class="field"><span>Identifiant</span>
+      <input name="username" required maxlength="64" pattern="[A-Za-z0-9._@\-]+" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field"><span>Mot de passe ({{ min_password }} caractères minimum)</span>
+      <input name="password" type="password" required minlength="{{ min_password }}" maxlength="1024" autocomplete="new-password">
+    </label>
+    <fieldset class="field choice">
+      <legend>Rôle</legend>
+      <label><input type="checkbox" name="admin"> <strong>Administrateur</strong> <span class="hint">— gère les utilisateurs et les options</span></label>
+    </fieldset>
+    <div class="actions"><button type="submit" class="primary">Créer le compte</button></div>
+    <p class="hint">Communiquez le mot de passe par un canal sûr. Changer le mot de passe d'un compte ferme ses sessions ouvertes.</p>
+  </form>
+</section>
+{% endblock %}

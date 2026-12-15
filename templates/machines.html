@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% macro machine_section(title, list) %}
+<section class="card">
+  <div class="card-bar row-head"><span>{{ title }}</span><span class="count">{{ list.len() }}</span></div>
+  {% if list.is_empty() %}<p class="empty">Aucune machine.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data machines">
+      <thead><tr><th>Machine › conteneurs › images</th><th>OS</th><th>Ports</th><th>Compte</th><th class="num">Vulnérabilités</th><th>Dernier scan</th>{% if can_write %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for v in list %}
+        <tr class="machine-row">
+          <td><details{% if !v.containers.is_empty() %} class="has-children"{% endif %}><summary><a href="/machines/{{ v.m.id }}" class="strong">{{ v.m.name }}</a> <span class="mono small hint">{{ v.m.address }}</span></summary>
+            {% if v.containers.is_empty() %}<p class="hint small">Aucun conteneur relevé.</p>{% else %}
+            <ul class="tree">
+              {% for c in v.containers %}
+              <li><span class="tag">conteneur</span> <span class="mono">{{ c.name }}</span> <span class="hint small">{{ c.state }}</span> <span class="small">{% if c.class.applications.is_empty() %}<span class="hint">aucune application</span>{% else %}{{ c.class.applications }}{% endif %}</span>
+                <ul><li><span class="tag">image</span> <span class="mono">{{ c.image }}</span>{% if let Some(s) = c.sbom %} <a href="/sbom/{{ s }}" class="small">SBOM de l'image</a>{% endif %}</li></ul>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </details></td>
+          <td class="small">{% if let Some(os) = v.m.os_name %}{{ os }}{% else %}<span class="hint">—</span>{% endif %}</td>
+          <td class="mono small">{{ v.m.ports }}</td>
+          <td class="small">{% if let Some(a) = v.m.account %}{{ a }}{% else %}<span class="hint">aucun</span>{% endif %}</td>
+          <td class="num">{% if v.m.critical > 0 %}<strong class="sev-critical">{{ v.m.critical }}</strong> / {% endif %}{{ v.m.vulns }}</td>
+          <td class="small">{% if let Some(s) = v.m.scan_status %}{% if s == "failed" %}<span class="st-failed" title="{% if let Some(e) = v.m.scan_error %}{{ e }}{% endif %}">échec</span>{% else if s == "running" %}en cours{% else %}{% if let Some(at) = v.m.scanned_at %}{{ at|truncate(16) }}{% endif %}{% endif %}{% else %}<span class="hint">jamais</span>{% endif %}</td>
+          {% if can_write %}<td class="row-actions" data-machine="{{ v.m.id }}">{% if v.m.account_id.is_some() %}<button type="button" class="small" data-action="machine-scan">Scanner</button>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+{% block scripts %}<script src="/static/mermaid.min.js?v={{ layout.v }}" defer></script>{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Machines</h1>
+    <p class="page-lead">Machines de l'organisation : découvertes sur les réseaux privés ou déclarées (celles sur Internet uniquement à la main). Avec un compte d'accès, Pathos relève l'OS, les paquets et les conteneurs (lecture seule) et en tire les vulnérabilités — par Trivy s'il est installé sur la machine, sinon par les sources de l'organisation.</p>
+  </div>
+</section>
+
+{% call machine_section("Réseau local", local) %}
+{% call machine_section("Internet", internet) %}
+
+{% if !local.is_empty() || !internet.is_empty() %}
+<section class="card">
+  <div class="card-bar row-head"><span>Schéma</span><button type="button" class="small" data-action="diagram-copy">Copier le source Mermaid</button></div>
+  <div class="card-body"><pre class="mermaid" id="machines-diagram">{{ diagram }}</pre></div>
+</section>
+{% endif %}
+
+{% if can_write %}
+<section class="card">
+  <div class="card-bar">Découvrir un réseau privé</div>
+  <form class="card-body settings-form" data-form="discover" autocomplete="off">
+    <label class="field"><span>Plage (CIDR, /20 au plus ; vide : réseau du serveur{% if !server_network.is_empty() %}, {{ server_network }}{% endif %})</span><input name="range" placeholder="192.168.1.0/24" spellcheck="false"></label>
+    <div class="actions"><button type="submit" class="primary">Balayer</button></div>
+    <p class="hint">Connexions TCP sur les ports 22, 80, 443, 445, 3389 et 5985, puis nom par DNS inverse, certificat TLS ou NetBIOS. Réseaux privés seulement (10.x, 172.16-31.x, 192.168.x).</p>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar">Ajouter une machine</div>
+  <form class="card-body settings-form" data-form="new-machine" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="120"></label>
+    <label class="field"><span>Adresse (IP ou nom DNS)</span><input name="address" required maxlength="253" spellcheck="false"></label>
+    <label class="field"><span>Description</span><input name="description" maxlength="500"></label>
+    <div class="actions"><button type="submit" class="primary">Ajouter</button></div>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Comptes d'accès</span><span class="count">{{ accounts.len() }}</span></div>
+  {% if accounts.is_empty() %}<p class="empty">Aucun compte.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Compte</th><th>Utilisateur</th><th>Type</th><th class="num">Machines</th><th>Clé publique</th>{% if can_write %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for a in accounts %}
+        <tr data-account="{{ a.id }}">
+          <td class="strong">{{ a.name }}</td><td class="mono">{{ a.username }}</td><td>{% if a.kind == "key" %}clé SSH{% else %}mot de passe{% endif %}</td>
+          <td class="num">{{ a.machines }}</td>
+          <td class="mono small">{% if let Some(k) = a.public_key %}<span class="pubkey">{{ k }}</span>{% endif %}</td>
+          {% if can_write %}<td class="row-actions"><button type="button" class="danger" data-action="account-delete" data-name="{{ a.name }}">Supprimer</button></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-account" autocomplete="off">
+    <label class="field"><span>Nom du compte</span><input name="name" required maxlength="80" placeholder="linux-lecture"></label>
+    <label class="field"><span>Utilisateur sur les machines</span><input name="username" required maxlength="64" spellcheck="false"></label>
+    <label class="field"><span>Authentification</span>
+      <select name="kind"><option value="generate">Clé SSH générée (Ed25519)</option><option value="import">Clé SSH importée (OpenSSH)</option><option value="password">Mot de passe</option></select>
+    </label>
+    <label class="field"><span>Mot de passe ou clé privée (selon le choix)</span><textarea name="secret" rows="3" class="mono" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore></textarea></label>
+    <div class="actions"><button type="submit" class="primary">Créer le compte</button></div>
+    <p class="hint">Secrets scellés, jamais réaffichés. Une clé générée : ajoutez la clé publique affichée au <span class="mono">authorized_keys</span> de l'utilisateur. Un compte sans droit d'administration suffit (lecture des paquets ; groupe docker pour lister les conteneurs). Pathos ne crée ni ne modifie de compte sur les machines.</p>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

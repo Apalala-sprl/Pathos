@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ layout.csrf }}">
+  <meta name="color-scheme" content="dark light">
+  <title>{{ layout.title }} · Pathos</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ layout.v }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ layout.v }}">
+  <script src="/static/theme.js?v={{ layout.v }}"></script>
+  {% block scripts %}{% endblock %}
+  <script src="/static/app.js?v={{ layout.v }}" defer></script>
+</head>
+<body{% if layout.access.vulns < 2 %} data-readonly{% endif %}{% if layout.access.applications > 0 %} data-applications{% endif %}>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Pathos — accueil">
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="4"/>
+        <path d="M16 34h8l5-13 7 24 5-15 3 4h4" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span><strong>Pathos</strong><small>by Apalala</small></span>
+    </a>
+
+    <nav class="menu-primary" aria-label="Navigation principale">
+      <a class="nav-item{% if layout.active == "dashboard" %} active{% endif %}" href="/dashboard"{% if layout.active == "dashboard" %} aria-current="page"{% endif %}>Tableau de bord</a>
+      <a class="nav-item{% if layout.active == "cves" %} active{% endif %}" href="/"{% if layout.active == "cves" %} aria-current="page"{% endif %}>Vulnérabilités</a>
+      <a class="nav-item{% if layout.active == "images" %} active{% endif %}" href="/images"{% if layout.active == "images" %} aria-current="page"{% endif %}>Images</a>
+      {% if layout.access.applications > 0 %}<a class="nav-item{% if layout.active == "applications" %} active{% endif %}" href="/applications"{% if layout.active == "applications" %} aria-current="page"{% endif %}>Applications</a>{% endif %}
+      <a class="nav-item{% if layout.active == "paths" %} active{% endif %}" href="/paths"{% if layout.active == "paths" %} aria-current="page"{% endif %}>Chemins</a>
+      <a class="nav-item{% if layout.active == "diff" %} active{% endif %}" href="/diff"{% if layout.active == "diff" %} aria-current="page"{% endif %}>Différentiel</a>
+      <a class="nav-item{% if layout.active == "debt" %} active{% endif %}" href="/debt"{% if layout.active == "debt" %} aria-current="page"{% endif %}>Dette</a>
+      {% if layout.access.machines > 0 %}<a class="nav-item{% if layout.active == "machines" %} active{% endif %}" href="/machines"{% if layout.active == "machines" %} aria-current="page"{% endif %}>Machines</a>{% endif %}
+      <a class="nav-item{% if layout.active == "sbom" %} active{% endif %}" href="/sbom"{% if layout.active == "sbom" %} aria-current="page"{% endif %}>SBOM</a>
+      {% if layout.access.scans > 0 %}<a class="nav-item{% if layout.active == "scans" %} active{% endif %}" href="/scans"{% if layout.active == "scans" %} aria-current="page"{% endif %}>Scans</a>{% endif %}
+      {% if layout.access.code > 0 %}<a class="nav-item{% if layout.active == "projects" %} active{% endif %}" href="/projects"{% if layout.active == "projects" %} aria-current="page"{% endif %}>Projets</a>
+      <a class="nav-item{% if layout.active == "code" %} active{% endif %}" href="/code"{% if layout.active == "code" %} aria-current="page"{% endif %}>Code</a>{% endif %}
+      <a class="nav-item{% if layout.active == "diagnostic" %} active{% endif %}" href="/diagnostic"{% if layout.active == "diagnostic" %} aria-current="page"{% endif %}>Diagnostic</a>
+    </nav>
+
+    <div class="topbar-actions">
+      {% if let Some(version) = layout.update %}
+      <a class="update-chip" href="{{ layout.update_url }}" target="_blank" rel="noopener noreferrer" title="Nouvelle version publiée sur ghcr.io : mettez PATHOS_IMAGE à jour dans .env, puis docker compose pull && docker compose up -d">Pathos {{ version }} disponible</a>
+      {% endif %}
+      {% if layout.access.connectors > 0 %}
+      <a class="cred-chip {{ layout.creds_class }}" href="/admin/aws" title="Identifiants du prochain scan">
+        <span class="status-dot" aria-hidden="true"></span>{{ layout.creds_label }}
+      </a>
+      {% else %}
+      <span class="cred-chip {{ layout.creds_class }}" title="Identifiants du prochain scan">
+        <span class="status-dot" aria-hidden="true"></span>{{ layout.creds_label }}
+      </span>
+      {% endif %}
+      {% if layout.sso_configured && layout.access.connectors > 1 %}
+      <button type="button" class="mode-toggle{% if !layout.sso_valid %} attention{% endif %}" data-action="sso-login">
+        {% if layout.sso_valid %}{{ layout.sso_label }}{% else %}Connecter le SSO{% endif %}
+      </button>
+      {% endif %}
+      <button type="button" class="icon-toggle" data-action="theme" aria-label="Basculer thème clair / sombre" title="Thème">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg>
+      </button>
+      {% if layout.admin || layout.access.connectors > 0 || layout.access.org_admin > 0 %}
+      <a class="icon-toggle{% if layout.active == "admin" %} active{% endif %}" href="{% if layout.admin %}/admin{% else if layout.access.org_admin > 0 %}/admin/org{% else %}/admin/sonarqube{% endif %}" aria-label="Administration" title="Administration"{% if layout.active == "admin" %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </a>
+      {% endif %}
+      {% if layout.orgs.len() > 1 %}
+      <select class="org-switch" data-action="switch-org" aria-label="Organisation active">
+        {% for o in layout.orgs %}<option value="{{ o.id }}"{% if o.active %} selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <span class="org-chip" title="Organisation">{{ layout.org_name }}</span>
+      {% endif %}
+      <span class="user-chip" title="Connecté">{{ layout.user }}</span>
+      <button type="button" class="mode-toggle" data-action="logout">Déconnexion</button>
+    </div>
+  </header>
+
+  <div class="statusbar" role="status">
+    <span>Dernier scan : <a href="/scans" class="st-{{ layout.last_scan_class }}">{{ layout.last_scan }}</a></span>
+    <span>Prochain : {{ layout.next_scan }}</span>
+    {% if layout.scan_running %}<span class="running" data-scan-running="1"><span class="spinner" aria-hidden="true"></span>scan en cours…</span>{% endif %}
+    <span class="hint">Compteurs d'usage Inspector : jusqu'à 24–72 h de latence</span>
+  </div>
+
+  <div id="sso-flow" class="flow-banner" hidden>
+    <div>
+      <strong>Connexion SSO</strong>
+      <span data-flow="message">Préparation…</span>
+    </div>
+    <div class="flow-code">
+      <code data-flow="code"></code>
+      <a data-flow="link" class="button primary" target="_blank" rel="noopener noreferrer" hidden>Ouvrir la page de validation</a>
+    </div>
+  </div>
+
+  {% if let Some(warning) = layout.stale_warning %}
+  <div class="alert warn" role="alert">{{ warning }}</div>
+  {% endif %}
+
+  <main id="main" class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="app-footer">
+    <span>Pathos {{ layout.version }}</span>
+    <span>© Apalala SRL · <a href="https://www.apalala.be" target="_blank" rel="noopener noreferrer">apalala.be</a></span>
+  </footer>
+
+  <aside id="drawer" class="drawer" aria-label="Fiche CVE"{% if let Some(url) = layout.copilot_url %} data-copilot="{{ url }}"{% endif %} hidden>
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-kicker">Fiche vulnérabilité</div>
+        <h2 data-d="cve">—</h2>
+      </div>
+      <button type="button" class="icon" data-action="drawer-close" aria-label="Fermer la fiche">✕</button>
+    </div>
+    <div class="drawer-body" data-d="body">
+      <p class="hint">Chargement…</p>
+    </div>
+  </aside>
+  <div id="drawer-scrim" class="drawer-scrim" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

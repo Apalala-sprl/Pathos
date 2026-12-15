@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Images</h1>
+    <p class="page-lead">Une ligne par image déployée. Dépliez une image pour voir <strong>ce qui est vulnérable dedans</strong>, regroupé par artéfact porteur (war, jar, binaire, paquet OS), avec les chemins exacts.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="{{ print_href }}" target="_blank" rel="noopener">Rapport imprimable / PDF</a>
+  </div>
+</section>
+
+{% include "_filters.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>{{ pager.total }} images</span><span class="hint">Cliquez une CVE pour sa fiche</span></div>
+  <div class="table-wrap">
+    <table class="data images-table">
+      <thead><tr>{% include "_heads.html" %}<th>Répartition</th></tr></thead>
+      {% for img in rows %}
+      <tbody class="image-group">
+        <tr>
+          <td class="image-cell">
+            <strong class="mono">{{ img.repo }}</strong>
+            <span class="chip-list">{% for t in img.tags %}<span class="chip">{{ t }}</span>{% endfor %}</span>
+            <span class="sub mono" title="{{ img.hash }}">{{ img.short_hash }}</span>
+            <span class="sub context-line{% if img.context.defaulted %} context-default{% endif %}" title="Importance et exposition effectives du dépôt : {{ img.context.origin }}">{{ img.context.values }} — {{ img.context.origin }}{% if !img.context.href.is_empty() %} · <a href="{{ img.context.href }}">{{ img.context.action }}</a>{% endif %}</span>
+            {% if !img.layer_counts.is_empty() %}<span class="layer-counts">{% for c in img.layer_counts %}<a class="layer layer-{{ c.value }}" href="{{ c.href }}" title="{{ c.total }} CVE dont {{ c.critical }} critique(s)">{{ c.label }} {{ c.total }}</a>{% endfor %}</span>{% endif %}
+          </td>
+          <td class="num">{{ img.in_use }}{% if !img.lambdas.is_empty() %}<span class="sub lambda" title="{{ img.lambdas|join(", ") }}">+ {{ img.lambdas.len() }} Lambda</span>{% endif %}{% if !img.containers.is_empty() %}<details class="containers"><summary>{{ img.containers.len() }} ECS</summary><ul>{% for c in img.containers %}<li class="mono small" title="tâche {{ c.task }}{% if let Some(l) = c.launch_type %} · {{ l }}{% endif %}">{{ c.label() }}</li>{% endfor %}</ul></details>{% endif %}</td>
+          <td class="num mono small">{{ img.last_in_use }}</td>
+          <td class="num"><a href="/?repo={{ img.repo|urlencode }}">{{ img.cve_count }}</a></td>
+          <td class="num"><span class="sev sev-{{ img.sev_class }}">{{ img.sev_max }}</span></td>
+          <td class="num">{{ img.artefact_count }}</td>
+          <td class="bar-cell">
+            <div class="sevbar mini" role="img" aria-label="Répartition par sévérité">
+              {% for b in img.bars %}{% if b.count > 0 %}<a class="seg sev-bg-{{ b.class }}" data-pct="{{ b.pct }}" href="{{ b.href }}" title="{{ b.label }} : {{ b.count }}"></a>{% endif %}{% endfor %}
+            </div>
+          </td>
+        </tr>
+        <tr class="drill-row">
+          <td colspan="7">
+            <details class="drilldown">
+              <summary>Détail par artéfact <span class="count">{{ img.artefacts.len() }}</span></summary>
+              <details class="drilldown" data-image-layers data-hash="{{ img.hash }}" data-repo="{{ img.repo }}">
+                <summary>Origine des couches et projets suggérés</summary>
+                <div class="image-layers"><p class="hint">Chargement…</p></div>
+              </details>
+              <div class="artefacts">
+                {% for a in img.artefacts %}
+                <article class="artefact edge-{{ a.worst_class }}">
+                  <header>
+                    <h3 class="mono">{{ a.name }}</h3>
+                    <span class="count">{{ a.cves.len() }} CVE</span>
+                  </header>
+                  {% if !a.packages.is_empty() %}
+                  <p class="versions">{% for (n, v) in a.packages %}<span class="mono">{{ n }} <small>{{ v }}</small></span>{% endfor %}</p>
+                  {% endif %}
+                  <ul class="artefact-cves">
+                    {% for c in a.cves %}
+                    <li>
+                      <button type="button" class="cve-link" data-cve="{{ c.cve }}">
+                        <span class="sev sev-{{ c.sev_class }}">{{ c.severity }}</span>
+                        <span class="mono">{{ c.cve }}</span>
+                        <span class="pill tri-{{ c.triage_class }}">{{ c.triage }}</span>
+                      </button>
+                      <ul class="paths">{% for p in c.paths %}<li class="mono">{{ p }}</li>{% endfor %}</ul>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </article>
+                {% endfor %}
+              </div>
+            </details>
+          </td>
+        </tr>
+      </tbody>
+      {% else %}
+      <tbody><tr><td colspan="7" class="empty">Aucune image pour ces filtres.</td></tr></tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% include "_pager.html" %}
+</section>
+{% endblock %}

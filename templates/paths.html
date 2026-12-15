@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Chemins</h1>
+    <p class="page-lead">Liste à plat image × chemin × paquet × CVE. Filtrez par exemple sur <code>WEB-INF/lib</code> ; « Sans chemin » isole les paquets qu'Inspector ne localise pas.</p>
+  </div>
+</section>
+
+{% include "_filters.html" %}
+
+<section class="card">
+  <div class="card-bar">{{ pager.total }} lignes</div>
+  <div class="table-wrap">
+    <table class="data paths-table">
+      <thead><tr>{% include "_heads.html" %}</tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="clickable" data-cve="{{ row.cve }}" tabindex="0">
+          <td><span class="mono">{{ row.repo }}</span><span class="chip-list">{% for t in row.tags %}<span class="chip">{{ t }}</span>{% endfor %}</span></td>
+          <td class="mono path">{% if let Some(p) = row.file_path %}{{ p }}{% else %}<span class="hint" title="Aucun chemin de fichier">—</span>{% endif %}</td>
+          <td class="mono">{{ row.package }}</td>
+          <td class="mono">{{ row.version }}</td>
+          <td><span class="tag">{{ row.manager }}</span></td>
+          <td class="mono strong">{{ row.cve }}</td>
+          <td class="num"><span class="sev sev-{{ row.sev_class }}">{{ row.severity }}</span></td>
+          <td class="mono">{{ row.fixed_in }}</td>
+          <td><span class="pill tri-{{ row.triage_class }}">{{ row.triage }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty">Aucun chemin pour ces filtres.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "_pager.html" %}
+</section>
+{% endblock %}

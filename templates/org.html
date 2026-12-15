@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>{{ org_name }}</h1>
+    <p class="page-lead">Membres de l'organisation et leurs profils. Un profil donne, pour chaque domaine, la lecture ou l'écriture ; les droits de plusieurs profils s'additionnent. L'organisation garde toujours au moins un administrateur.</p>
+  </div>
+</section>
+{% let admin_tab = "org" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Membres</span><span class="count">{{ members.len() }}</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Compte</th><th>Source</th><th>Profil</th><th>Origine</th>{% if can_write %}<th>Actions</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for m in members %}
+        <tr data-member="{{ m.id }}">
+          <td class="mono strong">{{ m.username }}{% if m.is_self %} <span class="hint">(vous)</span>{% endif %}</td>
+          <td>{{ m.source }}</td>
+          <td>
+            {% if can_write %}
+            <select data-action="member-profile" aria-label="Profil de {{ m.username }}">
+              {% for p in profiles %}<option value="{{ p.id }}"{% if p.id == m.profile_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+            </select>
+            {% else %}{{ m.profile }}{% endif %}
+          </td>
+          <td>{% if m.origin == "directory" %}annuaire{% else %}manuelle{% endif %}</td>
+          {% if can_write %}<td class="row-actions"><button type="button" class="danger" data-action="member-remove" data-name="{{ m.username }}">Retirer</button></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-member" autocomplete="off">
+    <label class="field"><span>Compte existant</span><input name="username" required maxlength="64" spellcheck="false"></label>
+    <label class="field"><span>Profil</span>
+      <select name="profile">{% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+    </label>
+    <div class="actions"><button type="submit" class="primary">Ajouter</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Profils</span><span class="count">{{ profiles.len() }}</span></div>
+  <p class="card-body hint">Le domaine <strong>Applications</strong> couvre les applications, leurs rattachements et la classification du code et des images ; l'importance et l'exposition d'une machine ou d'un conteneur se règlent avec le domaine <strong>Machines</strong>.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Profil</th>{% for d in domains %}<th>{{ d.1 }}</th>{% endfor %}{% if can_write %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for p in profiles %}
+        <tr data-profile="{{ p.id }}">
+          <td class="strong">{{ p.name }}{% if p.provided %} <span class="hint">(fourni)</span>{% endif %}</td>
+          {% for l in p.levels %}<td>{{ l }}</td>{% endfor %}
+          {% if can_write %}<td class="row-actions">{% if !p.provided %}<button type="button" class="danger" data-action="profile-delete" data-name="{{ p.name }}">Supprimer</button>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-profile" autocomplete="off">
+    <label class="field"><span>Nom du profil</span><input name="name" required maxlength="60"></label>
+    {% for d in domains %}
+    <label class="field"><span>{{ d.1 }}</span>
+      <select name="{{ d.0 }}"><option value="0">—</option><option value="1">lecture</option><option value="2">écriture</option></select>
+    </label>
+    {% endfor %}
+    <div class="actions"><button type="submit" class="primary">Créer le profil</button></div>
+  </form>
+  {% endif %}
+</section>
+<section class="card">
+  <div class="card-bar row-head"><span>Entités</span><span class="count">{{ entities.len() }}</span></div>
+  <p class="card-body hint">Départements, équipes, projets… Un dépôt d'images rattaché à une entité la suit dans le filtre « Entité » des vulnérabilités ; <span class="mono">acme/*</span> rattache tous les dépôts qui commencent par <span class="mono">acme/</span>. Un membre limité à une entité ne voit que ses actifs et ceux des sous-entités.</p>
+  {% if entities.is_empty() %}
+  <p class="empty">Aucune entité.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Entité</th><th>Type</th><th>Actifs rattachés</th>{% if can_write %}<th>Actions</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for e in entities %}
+        <tr data-entity="{{ e.id }}">
+          <td class="strong"><span class="entity-indent" data-depth="{{ e.depth }}">{% for _ in 1..e.depth %}· {% endfor %}</span>{{ e.name }}</td>
+          <td>{{ e.kind }}</td>
+          <td class="mono small">
+            {% for a in e.assets %}<span class="tag">{{ a.1 }}{% if can_write %} <button type="button" class="link small" data-action="asset-detach" data-kind="{{ a.0 }}" data-key="{{ a.1 }}" aria-label="Détacher {{ a.1 }}">×</button>{% endif %}</span> {% endfor %}
+          </td>
+          {% if can_write %}<td class="row-actions">
+            <button type="button" data-action="asset-attach">Rattacher un dépôt</button>
+            <button type="button" class="danger" data-action="entity-delete" data-name="{{ e.name }}">Supprimer</button>
+          </td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-entity" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="80"></label>
+    <label class="field"><span>Type</span><input name="kind" required maxlength="40" value="équipe" list="entity-kinds"></label>
+    <datalist id="entity-kinds"><option value="département"><option value="équipe"><option value="projet"><option value="filiale"></datalist>
+    <label class="field"><span>Dans</span>
+      <select name="parent"><option value="">(racine)</option>{% for e in entities %}<option value="{{ e.id }}">{% for _ in 1..e.depth %}· {% endfor %}{{ e.name }}</option>{% endfor %}</select>
+    </label>
+    <div class="actions"><button type="submit" class="primary">Créer l'entité</button></div>
+  </form>
+  {% endif %}
+</section>
+<section class="card" id="classification-par-defaut">
+  <div class="card-bar">Classification par défaut</div>
+  <form class="card-body settings-form" data-form="context-defaults" autocomplete="off">
+    <p class="hint">Importance et exposition de ce qu'aucune application n'atteint et qui n'a pas de valeurs propres (drapeau « à classer »), et d'une application dont un champ est laissé au défaut. Prudence : une exposition basse ferait passer un élément oublié pour interne.</p>
+    <label class="field"><span>Importance</span>
+      <select name="importance"{% if !can_write %} disabled{% endif %}>{% for c in importances %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <label class="field"><span>Exposition</span>
+      <select name="exposure"{% if !can_write %} disabled{% endif %}>{% for c in exposures %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    {% if can_write %}<div class="actions"><button type="submit" class="primary">Enregistrer</button></div>{% endif %}
+  </form>
+</section>
+<section class="card">
+  <div class="card-bar">Facteur de risque</div>
+  <form class="card-body settings-form" data-form="risk-settings" autocomplete="off">
+    <p class="hint">Le score de risque (0 à 100) d'une vulnérabilité multiplie le contexte de l'élément où elle est trouvée (importance et exposition effectives, héritées des applications) par la gravité. Il s'ajoute à la sévérité sans la remplacer. L'importance et l'exposition de ce qui n'est pas classé se règlent dans la carte <a href="#classification-par-defaut">Classification par défaut</a>.</p>
+    <fieldset class="field choice">
+      <legend>Formule</legend>
+      <label><input type="radio" name="formula" value="produit"{% if risk.formula.as_str() == "produit" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>Produit</strong> <span class="hint">— (I / 10)<sup>poids I</sup> × (C / C<sub>max</sub>)<sup>poids E</sup> ; avec des poids de 1, même classement qu'importance × coefficient</span></label>
+      <label><input type="radio" name="formula" value="somme"{% if risk.formula.as_str() == "somme" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>Somme pondérée</strong> <span class="hint">— (poids I × I / 10 + poids E × C / C<sub>max</sub>) / (poids I + poids E)</span></label>
+    </fieldset>
+    <fieldset class="field choice">
+      <legend>Poids (0 à 3, par pas de 0,25)</legend>
+      <label><strong>Importance</strong> <input type="number" name="importance_weight" min="0" max="3" step="0.25" value="{{ risk.importance_weight }}" class="num-input"{% if !can_write %} disabled{% endif %}></label>
+      <label><strong>Exposition</strong> <input type="number" name="exposure_weight" min="0" max="3" step="0.25" value="{{ risk.exposure_weight }}" class="num-input"{% if !can_write %} disabled{% endif %}></label>
+    </fieldset>
+    <fieldset class="field choice">
+      <legend>Coefficient de chaque exposition (0 à 10)</legend>
+      {% for (field, label, value) in risk_coefficients %}<label><strong>{{ label }}</strong> <input type="number" name="coefficients.{{ field }}" min="0" max="10" step="0.5" value="{{ value }}" class="num-input"{% if !can_write %} disabled{% endif %}></label>
+      {% endfor %}
+    </fieldset>
+    <fieldset class="field choice">
+      <legend>Gravité</legend>
+      <label><input type="radio" name="severity" value="cvss"{% if risk.severity.as_str() == "cvss" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>CVSS affiché / 10</strong> <span class="hint">— sans CVSS : CRITICAL 0,95, HIGH 0,8, MEDIUM 0,55, LOW 0,25, autre 0,1</span></label>
+      <label><input type="radio" name="severity" value="aucune"{% if risk.severity.as_str() == "aucune" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>Aucune</strong> <span class="hint">— le contexte seul ; la sévérité ne sert plus qu'à départager</span></label>
+    </fieldset>
+    <fieldset class="field choice">
+      <legend>Tri par défaut de la liste des vulnérabilités</legend>
+      <label><input type="radio" name="default_sort" value="severity"{% if risk.default_sort.as_str() == "severity" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>Sévérité</strong></label>
+      <label><input type="radio" name="default_sort" value="risk"{% if risk.default_sort.as_str() == "risk" %} checked{% endif %}{% if !can_write %} disabled{% endif %}> <strong>Risque</strong></label>
+    </fieldset>
+    <p class="hint">Baisser un coefficient ou un poids fait descendre des vulnérabilités dans la liste : chaque changement est inscrit au journal d'audit, ancienne et nouvelle valeur.</p>
+    <div class="risk-preview" data-risk-preview><p class="hint">Aperçu des cas types : modifiez une valeur pour le calculer.</p></div>
+    {% if can_write %}<div class="actions"><button type="submit" class="primary">Enregistrer</button></div>{% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar">Annuaires</div>
+  <p class="card-body hint">Les membres se connectent avec le compte de leur annuaire ; le compte Pathos est créé à la première connexion et ses profils sont recalculés à chaque connexion d'après les correspondances de groupes ci-dessous. Sans groupe correspondant : aucun accès. Les mots de passe d'annuaire ne sont jamais conservés.</p>
+  <form class="card-body settings-form" data-form="directory-ldap" autocomplete="off">
+    <h3>LDAP / Active Directory</h3>
+    <label class="field"><span>URL (ldaps://… ou ldap://… avec StartTLS)</span><input name="url" value="{{ lc.url }}" placeholder="ldaps://ad.exemple.be" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Compte de recherche (DN)</span><input name="bind_dn" value="{{ lc.bind_dn }}" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Mot de passe du compte de recherche</span>
+      <span class="secret-field"><input name="secret" type="password" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore placeholder="{% if ldap_secret %}enregistré — laisser vide pour le garder{% endif %}"{% if !can_write %} disabled{% endif %}></span></label>
+    <label class="field"><span>Base de recherche</span><input name="base_dn" value="{{ lc.base_dn }}" placeholder="dc=exemple,dc=be" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Filtre d'utilisateur ({user} = identifiant saisi)</span><input name="user_filter" value="{{ lc.user_filter }}" placeholder="(&(objectClass=person)(sAMAccountName={user}))" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="check"><input type="checkbox" name="nested_groups"{% if lc.nested_groups %} checked{% endif %}{% if !can_write %} disabled{% endif %}> Groupes imbriqués (Active Directory)</label>
+    {% if can_write %}<div class="actions">
+      <button type="submit" class="primary">Enregistrer</button>
+      <button type="button" data-action="ldap-test">Tester avec un compte…</button>
+      {% if ldap_set %}<button type="button" class="danger" data-action="directory-delete" data-kind="ldap">Supprimer</button>{% endif %}
+    </div>{% endif %}
+  </form>
+  <form class="card-body settings-form" data-form="directory-oidc" autocomplete="off">
+    <h3>OIDC (Keycloak, Entra ID…)</h3>
+    <label class="field"><span>Émetteur (issuer)</span><input name="issuer" value="{{ oc.issuer }}" placeholder="https://sso.exemple.be/realms/acme" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Identifiant client</span><input name="client_id" value="{{ oc.client_id }}" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Secret client</span>
+      <span class="secret-field"><input name="secret" type="password" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore placeholder="{% if oidc_secret %}enregistré — laisser vide pour le garder{% endif %}"{% if !can_write %} disabled{% endif %}></span></label>
+    <label class="field"><span>Revendication des groupes</span><input name="groups_claim" value="{% if oc.groups_claim.is_empty() %}groups{% else %}{{ oc.groups_claim }}{% endif %}" placeholder="groups, roles, realm_access.roles" spellcheck="false"{% if !can_write %} disabled{% endif %}></label>
+    <p class="hint">Adresse de retour à déclarer chez le fournisseur : <span class="mono">{{ callback_hint }}</span></p>
+    {% if can_write %}<div class="actions">
+      <button type="submit" class="primary">Enregistrer</button>
+      {% if oidc_set %}<button type="button" class="danger" data-action="directory-delete" data-kind="oidc">Supprimer</button>{% endif %}
+    </div>{% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Correspondances de groupes</span><span class="count">{{ mappings.len() }}</span></div>
+  {% if mappings.is_empty() %}<p class="empty">Aucune correspondance : les comptes d'annuaire n'ont aucun accès.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Annuaire</th><th>Groupe ou rôle</th><th>Profil</th><th>Entité</th>{% if can_write %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for m in mappings %}
+        <tr data-mapping="{{ m.id }}">
+          <td>{{ m.kind|upper }}</td><td class="mono">{{ m.group }}</td><td>{{ m.profile }}</td>
+          <td>{% if let Some(e) = m.entity %}{{ e }}{% else %}<span class="hint">toute l'organisation</span>{% endif %}</td>
+          {% if can_write %}<td class="row-actions"><button type="button" class="danger" data-action="mapping-delete">Supprimer</button></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if can_write %}
+  <form class="card-body settings-form" data-form="new-mapping" autocomplete="off">
+    <label class="field"><span>Annuaire</span><select name="kind"><option value="oidc">OIDC</option><option value="ldap">LDAP</option></select></label>
+    <label class="field"><span>Groupe ou rôle (nom, ou DN complet pour LDAP)</span><input name="group" required maxlength="256" spellcheck="false"></label>
+    <label class="field"><span>Profil</span><select name="profile">{% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Limité à l'entité</span>
+      <select name="entity"><option value="">(toute l'organisation)</option>{% for e in entities %}<option value="{{ e.id }}">{% for _ in 1..e.depth %}· {% endfor %}{{ e.name }}</option>{% endfor %}</select>
+    </label>
+    <div class="actions"><button type="submit" class="primary">Ajouter</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

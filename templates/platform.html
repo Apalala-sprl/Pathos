@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Organisations</h1>
+    <p class="page-lead">Chaque organisation a ses connecteurs, ses scans, son triage, son code et ses membres, invisibles des autres. L'administrateur de la plateforme crée les organisations et nomme leur premier administrateur ; il ne voit leurs données qu'en devenant membre.</p>
+  </div>
+</section>
+{% let admin_tab = "platform" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Organisations</span><span class="count">{{ orgs.len() }}</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Organisation</th><th>Identifiant</th><th>État</th><th class="num">Membres</th><th>Administrateurs</th><th>Annuaires</th><th>Créée (UTC)</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for o in orgs %}
+        <tr data-org="{{ o.id }}" data-name="{{ o.name }}">
+          <td class="strong">{{ o.name }}</td>
+          <td class="mono small">{{ o.slug }}</td>
+          <td>{% if o.status == "active" %}<span class="pill st-ok">active</span>{% else %}<span class="pill st-danger">suspendue</span>{% endif %}</td>
+          <td class="num">{{ o.members }}</td>
+          <td class="mono small">{{ o.admins }}</td>
+          <td class="small">{% if o.directories.is_empty() %}<span class="hint">—</span>{% else %}{{ o.directories|upper }}{% endif %}</td>
+          <td class="mono small">{{ o.created }}</td>
+          <td class="row-actions">
+            <button type="button" data-action="org-rename">Renommer</button>
+            {% if o.id != 1 %}
+            {% if o.status == "active" %}<button type="button" data-action="org-suspend">Suspendre</button>{% else %}<button type="button" data-action="org-activate">Réactiver</button>{% endif %}
+            <button type="button" class="danger" data-action="org-delete">Supprimer</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Nouvelle organisation</div>
+  <form class="card-body settings-form" data-form="new-org" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="80"></label>
+    <label class="field"><span>Identifiant court (minuscules, chiffres, tirets)</span><input name="slug" required maxlength="40" pattern="[a-z0-9][a-z0-9\-]{1,39}" spellcheck="false"></label>
+    <label class="field"><span>Premier administrateur (compte existant)</span><input name="admin" required maxlength="64" spellcheck="false"></label>
+    <div class="actions"><button type="submit" class="primary">Créer</button></div>
+    <p class="hint">L'administrateur de l'organisation configure ensuite ses connecteurs, son annuaire et ses membres depuis l'onglet <em>Organisation</em>, après l'avoir choisie dans l'en-tête.</p>
+  </form>
+</section>
+{% endblock %}

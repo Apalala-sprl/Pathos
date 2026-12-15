@@ -1,0 +1,3 @@
+{% for h in heads %}
+<th aria-sort="{{ h.aria }}"{% if h.numeric %} class="num"{% endif %}><a class="sort" href="{{ h.href }}">{{ h.label }}<span class="sort-ind" aria-hidden="true">{{ h.arrow }}</span></a></th>
+{% endfor %}

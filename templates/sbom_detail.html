@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin"><a href="/sbom">SBOM</a><span aria-hidden="true">/</span><strong>{{ sbom.asset }}</strong></nav>
+<section class="page-head">
+  <div>
+    <h1 class="mono">{{ sbom.asset }} {% if !sbom.version.is_empty() %}<span class="hint">{{ sbom.version }}</span>{% endif %}</h1>
+    <p class="page-lead">{{ sbom.kind }} · reçu le {{ sbom.received_at }} par {{ sbom.received_by }} · {{ sbom.components }} composant(s), {{ sbom.vulnerable }} vulnérable(s){% if !sbom.problems.is_empty() %} · <span class="st-failed">{{ sbom.problems }}</span>{% endif %}</p>
+  </div>
+</section>
+<section class="card">
+  <div class="card-bar row-head"><span>Composants</span><span class="count">{{ components.len() }}</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Composant</th><th>Version</th><th>Vulnérabilités</th><th>Corrigée en</th></tr></thead>
+      <tbody>
+        {% for c in components %}
+        <tr>
+          <td class="mono small">{{ c.name }}{% if !c.purl.is_empty() %}<div class="hint small">{{ c.purl }}</div>{% endif %}</td>
+          <td class="mono small">{{ c.version }}</td>
+          <td class="small">
+            {% for a in c.advisories %}
+            <div>{% if let Some(cve) = a.cve() %}<a href="/?q={{ cve|urlencode }}" class="mono">{{ cve }}</a>{% else %}<span class="mono">{{ a.id }}</span>{% endif %}
+              {% if let Some(s) = a.severity %}<span class="tag">{{ s }}</span>{% endif %}
+              {% if let Some(s) = a.summary %}<span class="hint">{{ s }}</span>{% endif %}
+              <span class="hint small">({{ a.provider }})</span></div>
+            {% endfor %}
+          </td>
+          <td class="mono small">{% for a in c.advisories %}{% for f in a.fixed %}{{ f }} {% endfor %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if history.len() > 1 %}
+<section class="card">
+  <div class="card-bar">Historique</div>
+  <ul class="card-body">
+    {% for h in history %}<li><a href="/sbom/{{ h.id }}" class="mono">{{ h.version }}</a> — {{ h.received_at }} · {{ h.components }} composant(s), {{ h.vulnerable }} vulnérable(s)</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

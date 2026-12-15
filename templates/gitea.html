@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Gitea</h1>
+    <p class="page-lead">Connexion de Pathos à Gitea (ou Forgejo), en lecture seule : une autre source pour lire le code des dépôts qui produisent les images, à côté de SonarQube et GitLab. Les dépôts se lient aux images dans <a href="/projects">Projets</a>.</p>
+  </div>
+</section>
+{% let admin_tab = "gitea" %}
+{% include "_admin_nav.html" %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Connexion</div>
+    <form class="card-body stack" data-form="gitea" autocomplete="off">
+      <label class="field"><span>URL du serveur</span>
+        <input name="url" type="url" required maxlength="512" value="{{ url }}" placeholder="https://git.exemple.be" spellcheck="false" autocomplete="off" data-default="https://gitea.com" data-remember="gitea" data-stored="{{ present }}">
+      </label>
+      <label class="field"><span>Jeton d'accès{% if present %} <span class="hint">(laisser vide pour garder le jeton enregistré)</span>{% endif %}</span>
+        <input name="token" type="password" maxlength="512" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"{% if !present %} required{% endif %} placeholder="jeton d'accès Gitea">
+      </label>
+      <label class="chip-check"><input type="checkbox" name="insecure_tls"{% if insecure_tls %} checked{% endif %}><span>Ne pas vérifier le certificat du serveur</span></label>
+      <p class="hint">Seulement pour un certificat auto-signé ou d'une autorité inconnue de Pathos. Sans vérification, quiconque se place sur le chemin peut lire le jeton : préférez ajouter l'autorité (<code>PATHOS_EXTRA_CA_FILE</code>).</p>
+      <div class="actions">
+        <button type="submit" class="primary">Vérifier et enregistrer</button>
+        {% if present %}
+        <button type="button" data-action="gitea-test">Tester</button>
+        <button type="button" class="danger" data-action="gitea-clear">Effacer</button>
+        {% endif %}
+      </div>
+      <p class="hint">Pathos vérifie l'URL et le jeton auprès de Gitea avant de les enregistrer. Le jeton est chiffré avec la clé d'instance et n'est jamais renvoyé par l'interface ni l'API. Le proxy (<code>HTTPS_PROXY</code>) et la CA d'entreprise (<code>PATHOS_EXTRA_CA_FILE</code>) s'appliquent comme pour AWS.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">État</div>
+    <div class="card-body stack">
+      {% if present %}
+      <dl class="kv">
+        <dt>Serveur</dt><dd class="mono">{{ url }}</dd>
+        <dt>Version</dt><dd class="mono">{{ server_version }}</dd>
+        <dt>Compte</dt><dd class="mono">{{ user }}</dd>
+        <dt>Vérifié</dt><dd>{{ validated }} UTC</dd>
+        {% if insecure_tls %}<dt>Certificat</dt><dd><span class="pill st-danger">non vérifié</span></dd>{% endif %}
+      </dl>
+      {% else %}
+      <p class="hint">Aucune connexion enregistrée.</p>
+      {% endif %}
+      <p><strong>Droits du jeton</strong> — lecture seule, rien d'autre :</p>
+      <ul class="hint">
+        <li><strong>Compte</strong> : de préférence un compte de service dédié, membre en lecture des organisations ou équipes qui portent les dépôts.</li>
+        <li><strong>Portées</strong> : <code>read:repository</code> et <code>read:user</code> uniquement (Paramètres › Applications › Générer un jeton). Rien en écriture.</li>
+        <li><strong>Dépôts visibles</strong> : tous ceux que le compte peut lire, publics compris ; les dépôts archivés et vides sont ignorés.</li>
+        <li><strong>URL</strong> : l'adresse de l'interface web (ex. <code>https://git.exemple.be</code>), pas celle de l'API.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

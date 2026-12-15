@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Journal d'audit{% if chain == 0 %} — plateforme{% endif %}</h1>
+    <p class="page-lead">Chaque connexion, accès, action et refus, du plus récent au plus ancien. Chaque ligne est chaînée à la précédente et signée (Ed25519) : une ligne modifiée, supprimée ou insérée directement dans la base est détectée par la vérification. Rien ici ne se modifie ni ne s'efface.</p>
+  </div>
+</section>
+{% let admin_tab = "audit" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar row-head">
+    <span>Chaîne {% if chain == 0 %}de la plateforme{% else %}de l'organisation{% endif %}</span>
+    <span class="actions">
+      {% if platform %}<a class="button small" href="{% if chain == 0 %}/admin/audit{% else %}/admin/audit?chain=0{% endif %}">{% if chain == 0 %}Journal de l'organisation{% else %}Journal de la plateforme{% endif %}</a>{% endif %}
+      <button type="button" class="small" data-action="audit-verify" data-chain="{{ chain }}">Vérifier la chaîne</button>
+      <a class="button small" href="/admin/audit/export.jsonl?chain={{ chain }}">Exporter (JSON Lines)</a>
+    </span>
+  </div>
+  <form class="card-body code-search-grid" method="get" action="/admin/audit">
+    {% if chain == 0 %}<input type="hidden" name="chain" value="0">{% endif %}
+    <label class="field"><span>Acteur</span><input name="actor" value="{{ actor }}" maxlength="200" spellcheck="false"></label>
+    <label class="field"><span>Type</span>
+      <select name="kind">
+        <option value="">Tous</option>
+        {% for k in ["login", "access", "action", "denied", "system"] %}<option value="{{ k }}"{% if kind == *k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field"><span>Chemin ou détail contient</span><input name="q" value="{{ q }}" maxlength="200" spellcheck="false"></label>
+    <div class="actions"><button type="submit" class="primary">Filtrer</button></div>
+  </form>
+  {% if lines.is_empty() %}<p class="empty">Aucune ligne.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th class="num">N°</th><th>Date (UTC)</th><th>Acteur</th><th>Origine</th><th>Type</th><th>Requête</th><th class="num">Code</th><th>Détail</th></tr></thead>
+      <tbody>
+        {% for l in lines %}
+        <tr>
+          <td class="num mono small">{{ l.seq }}</td>
+          <td class="mono small">{{ l.at }}</td>
+          <td class="mono small">{{ l.actor }}</td>
+          <td class="mono small">{{ l.ip }}</td>
+          <td><span class="tag">{{ l.kind }}</span></td>
+          <td class="mono small">{{ l.method }} {{ l.path }}</td>
+          <td class="num mono small">{{ l.status }}</td>
+          <td class="small">{{ l.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if let Some(before) = older %}<p class="card-body"><a href="/admin/audit?chain={{ chain }}&amp;actor={{ actor|urlencode }}&amp;kind={{ kind|urlencode }}&amp;q={{ q|urlencode }}&amp;before={{ before }}">Lignes plus anciennes</a></p>{% endif %}
+  {% endif %}
+  <p class="card-body hint">Clé publique de vérification (Ed25519, base64) : <span class="mono">{{ public_key }}</span>. Format : empreinte SHA-256 de « v1| » suivi, pour chaque champ (chaîne, n°, date, acteur, origine, type, méthode, chemin, code, détail, empreinte précédente), de sa longueur en octets, « : », sa valeur et « | » ; la signature porte sur l'empreinte hexadécimale. Hors de Pathos : <span class="mono">pathos audit-verify</span>.</p>
+</section>
+{% endblock %}

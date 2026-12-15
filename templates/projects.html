@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Images ↔ projets</h1>
+    <p class="page-lead">Quel code produit quelle image ECR, dans SonarQube ou GitLab. Une image peut venir de plusieurs projets et un projet alimenter plusieurs images. Ces liens servent à vérifier dans le code si une librairie vulnérable est réellement utilisée (fiche d'une vulnérabilité › Usage dans le code).</p>
+  </div>
+</section>
+
+<section class="card" data-suggestions>
+  <div class="card-bar row-head">
+    <span>Liens suggérés</span>
+    <button type="button" class="small" data-action="suggestions-refresh">Calculer les suggestions</button>
+  </div>
+  <div class="card-body stack">
+    <p class="hint">Pathos compare ce qu'il voit dans les images (coordonnées Maven des archives, noms et chemins des fichiers) avec les manifestes et le Dockerfile de chaque projet SonarQube ou GitLab lisible, et propose les liens les plus probables avec leurs preuves. Rien n'est lié sans votre accord.</p>
+    <div class="suggestions-list"><p class="hint">Chargement…</p></div>
+  </div>
+</section>
+
+{% if !configured %}
+<section class="card empty-state">
+  <h2>Aucune source de code n'est configurée</h2>
+  {% if admin %}
+  <p>Renseignez une connexion dans <a href="/admin/sonarqube">Administration › SonarQube</a>, <a href="/admin/gitlab">GitLab</a> ou <a href="/admin/gitea">Gitea</a>.</p>
+  {% else %}
+  <p>Demandez à un administrateur de configurer une connexion SonarQube, GitLab ou Gitea.</p>
+  {% endif %}
+</section>
+{% else %}
+
+{% for err in errors %}
+<div class="alert danger" role="alert">Liste des projets indisponible — {{ err }}</div>
+{% endfor %}
+
+<section class="card">
+  <div class="card-bar">Ajouter un lien</div>
+  <form class="card-body link-form" data-form="link">
+    <div class="field">
+      <span>Image (dépôt ECR) <span class="hint">— {{ repositories.len() }} visibles, {{ unlinked }} sans projet</span></span>
+      <input type="search" class="list-filter" data-filter="repository" placeholder="Filtrer les images…" aria-label="Filtrer les images">
+      <select name="repository" size="8" required aria-label="Image">
+        {% for r in repositories %}<option value="{{ r.name }}">{{ r.name }}{% if r.links > 0 %} · {{ r.links }} projet(s){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <span>Projet <span class="hint">— {{ sonar_projects.len() }} SonarQube, {{ gitlab_projects.len() }} GitLab, {{ gitea_projects.len() }} Gitea visibles avec les jetons</span></span>
+      <input type="search" class="list-filter" data-filter="project_key" placeholder="Filtrer les projets…" aria-label="Filtrer les projets">
+      <select name="project_key" size="8" required aria-label="Projet">
+        {% if !sonar_projects.is_empty() %}<optgroup label="SonarQube">{% for p in sonar_projects %}<option value="{{ p.key }}">{{ p.label }}</option>{% endfor %}</optgroup>{% endif %}
+        {% if !gitlab_projects.is_empty() %}<optgroup label="GitLab">{% for p in gitlab_projects %}<option value="{{ p.key }}">{{ p.label }}</option>{% endfor %}</optgroup>{% endif %}
+        {% if !gitea_projects.is_empty() %}<optgroup label="Gitea">{% for p in gitea_projects %}<option value="{{ p.key }}">{{ p.label }}</option>{% endfor %}</optgroup>{% endif %}
+      </select>
+    </div>
+    <div class="actions"><button type="submit" class="primary"{% if (sonar_projects.is_empty() && gitlab_projects.is_empty() && gitea_projects.is_empty()) || repositories.is_empty() %} disabled{% endif %}>Lier</button></div>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Liens établis</span><span class="count">{{ links.len() }}</span></div>
+  {% if links.is_empty() %}
+  <p class="empty">Aucun lien pour le moment.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Image (dépôt ECR)</th><th>Projet</th><th>Source</th><th>Ajouté (UTC)</th><th>Par</th><th></th></tr></thead>
+      <tbody>
+        {% for l in links %}
+        <tr data-link="{{ l.id }}">
+          <td class="mono">{{ l.repository }}{% if !l.in_scan %} <span class="hint" title="Absent du dernier scan réussi">· hors scan</span>{% endif %}</td>
+          <td>{% if l.dashboard.is_empty() %}{{ l.project_name }}{% else %}<a href="{{ l.dashboard }}" target="_blank" rel="noopener noreferrer">{{ l.project_name }}</a>{% endif %} <span class="mono small hint">{{ l.project_key }}</span></td>
+          <td>{{ l.source }}</td>
+          <td class="mono small">{{ l.created }}</td>
+          <td>{{ l.created_by }}</td>
+          <td class="row-actions"><button type="button" class="danger" data-action="link-delete">Supprimer</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+{% if !gates.is_empty() %}
+<section class="card" id="quality-gate">
+  <div class="card-bar row-head"><span>Quality gate SonarQube des dépôts</span><span class="count">{{ gates.len() }}</span></div>
+  <div class="card-body stack">
+    <p class="hint">La fiche d'une vulnérabilité affiche la quality gate SonarQube de chaque dépôt GitLab ou Gitea lié. Par défaut, Pathos cherche le projet SonarQube d'après le chemin du dépôt ; choisissez-le ici quand la correspondance automatique se trompe ou ne trouve rien.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Dépôt</th><th>Source</th><th>Projet SonarQube</th><th></th></tr></thead>
+      <tbody>
+        {% for g in gates %}
+        <tr data-gate="{{ g.key }}">
+          <td class="mono">{{ g.name }}</td>
+          <td>{{ g.source }}</td>
+          <td>
+            <select name="sonar_key" aria-label="Projet SonarQube de {{ g.name }}"{% if !can_write %} disabled{% endif %}>
+              <option value=""{% if g.chosen.is_empty() %} selected{% endif %}>Automatique{% if g.auto.is_empty() %} (rien trouvé){% else %} → {{ g.auto }}{% endif %}</option>
+              {% for p in sonar_projects %}<option value="{{ p.key }}"{% if p.key == g.chosen %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+              {% if !g.chosen.is_empty() && !g.chosen_listed %}<option value="{{ g.chosen }}" selected>{{ g.chosen }} (non listé)</option>{% endif %}
+            </select>
+          </td>
+          <td class="row-actions">{% if can_write %}<button type="button" data-action="gate-key-save">Enregistrer</button>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

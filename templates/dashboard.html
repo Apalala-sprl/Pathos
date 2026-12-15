@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Tableau de bord</h1>
+    <p class="page-lead">Indicateurs de l'organisation, calculés sur le dernier scan, le triage et les SBOM, avec leur cible. Les mêmes valeurs sont servies en JSON sur <span class="mono">/api/v1/kpis</span>.</p>
+  </div>
+</section>
+
+{% if !has_data %}
+<section class="card"><p class="empty">Pas encore de données : les indicateurs apparaîtront après le premier scan ou le premier SBOM.</p></section>
+{% else if kpis.is_empty() %}
+<section class="card"><p class="empty">Aucun indicateur.{% if manage %} Définissez-les dans <a href="/admin/indicators">Administration › Indicateurs</a>.{% endif %}</p></section>
+{% else %}
+<section class="kpi-grid">
+  {% for k in kpis %}
+  <article class="card kpi kpi-{{ k.status }}">
+    <div class="kpi-name">{{ k.name }}</div>
+    <div class="kpi-value">{{ k.shown() }}</div>
+    <div class="kpi-meta hint small">{{ k.target_text() }}{% if let Some(s) = k.severity %} · {{ s }}{% endif %}{% if let Some(l) = k.label %} · {{ l }}{% endif %}</div>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

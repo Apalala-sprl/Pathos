@@ -1,0 +1,189 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pathos API",
+    "version": "2.0",
+    "description": "API publique de Pathos. Authentification : `Authorization: Bearer pth_…` (jeton d'API d'une organisation, créé dans Administration › Jetons d'API) ; chaque route indique la portée requise. Chaque appel est consigné au journal d'audit signé."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [{ "token": [] }],
+  "components": {
+    "securitySchemes": {
+      "token": { "type": "http", "scheme": "bearer", "description": "Jeton d'API de l'organisation (pth_…)." }
+    },
+    "schemas": {
+      "Error": { "type": "object", "properties": { "error": { "type": "string" } } },
+      "Component": {
+        "type": "object",
+        "required": ["purl"],
+        "properties": {
+          "purl": { "type": "string", "examples": ["pkg:npm/lodash@4.17.20"] },
+          "version": { "type": "string", "description": "Facultative si la version est dans le purl." }
+        }
+      },
+      "Advisory": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "provider": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": ["string", "null"] },
+          "severity": { "type": ["string", "null"] },
+          "score": { "type": ["string", "null"] },
+          "fixed": { "type": "array", "items": { "type": "string" } },
+          "published": { "type": ["string", "null"] },
+          "modified": { "type": ["string", "null"] }
+        }
+      },
+      "RiskSite": {
+        "type": "object",
+        "description": "Élément où une occurrence est évaluée (spec 023) : conteneur présent qui exécute l'image (le plus à risque), sinon l'image, ou la machine ; valeurs effectives héritées de l'application (spec 027) et leur origine.",
+        "properties": {
+          "occurrence": { "type": "string", "description": "Dépôt d'images, ou `machine:<id Defender>`." },
+          "level": { "type": "string", "enum": ["image", "container", "machine"] },
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "importance": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "importance_origin": { "type": "string" },
+          "importance_defaulted": { "type": "boolean" },
+          "exposure": { "type": "string", "enum": ["internet", "internet_restreint", "intranet", "reseau_restreint", "air_gap"] },
+          "exposure_label": { "type": "string" },
+          "exposure_origin": { "type": "string" },
+          "exposure_defaulted": { "type": "boolean" },
+          "coefficient": { "type": "number" },
+          "context": { "type": "number", "minimum": 0, "maximum": 1 },
+          "raw": { "type": "number", "description": "Produit brut importance × coefficient." },
+          "application": { "type": ["integer", "null"] },
+          "application_name": { "type": ["string", "null"] }
+        }
+      },
+      "OccurrenceRisk": {
+        "allOf": [{ "$ref": "#/components/schemas/RiskSite" }],
+        "type": "object",
+        "properties": {
+          "score": { "type": "number", "minimum": 0, "maximum": 100 },
+          "open": { "type": "boolean", "description": "Décision effective « à trier » ou « à mitiger » : comptée dans le maximum de la CVE." },
+          "level_label": { "type": "string" },
+          "action": { "type": "string", "enum": ["Classer", "Rattacher"] },
+          "href": { "type": "string" }
+        }
+      },
+      "CveRisk": {
+        "type": "object",
+        "description": "Champs du facteur de risque ajoutés à chaque CVE (spec 023) ; aucun champ retiré.",
+        "properties": {
+          "risk": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "description": "Maximum des scores des occurrences ouvertes, sinon de toutes (`risk_closed`)." },
+          "risk_asset": { "type": ["string", "null"], "description": "Occurrence qui porte le maximum." },
+          "risk_site": { "type": ["string", "null"], "description": "Élément d'évaluation : `<niveau> <clé>`." },
+          "importance_defaulted": { "type": "boolean" },
+          "exposure_defaulted": { "type": "boolean" },
+          "risk_closed": { "type": "boolean" }
+        }
+      },
+      "RiskSettings": {
+        "type": "object",
+        "properties": {
+          "formula": { "type": "string", "enum": ["produit", "somme"] },
+          "importance_weight": { "type": "number", "minimum": 0, "maximum": 3, "multipleOf": 0.25 },
+          "exposure_weight": { "type": "number", "minimum": 0, "maximum": 3, "multipleOf": 0.25 },
+          "coefficients": { "type": "object", "properties": {
+            "internet": { "type": "number", "minimum": 0, "maximum": 10 },
+            "internet_restreint": { "type": "number", "minimum": 0, "maximum": 10 },
+            "intranet": { "type": "number", "minimum": 0, "maximum": 10 },
+            "reseau_restreint": { "type": "number", "minimum": 0, "maximum": 10 },
+            "air_gap": { "type": "number", "minimum": 0, "maximum": 10 } } },
+          "severity": { "type": "string", "enum": ["cvss", "aucune"] },
+          "default_sort": { "type": "string", "enum": ["severity", "risk"] }
+        }
+      },
+      "Triage": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["to_mitigate", "mitigated", "false_positive", "not_exploitable", "accepted"] },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/sbom": {
+      "post": {
+        "summary": "Envoyer un SBOM CycloneDX (JSON) pour un actif",
+        "description": "Portée `sbom:write`. 20 Mo et 20 000 composants au plus. Le SBOM devient la version courante de l'actif ; ses composants sont vérifiés contre les sources de l'organisation.",
+        "parameters": [
+          { "name": "asset", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Nom de l'actif (dépôt d'image, application, machine)." },
+          { "name": "kind", "in": "query", "schema": { "type": "string", "enum": ["image", "application", "machine"], "default": "image" } },
+          { "name": "version", "in": "query", "schema": { "type": "string" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "description": "Document CycloneDX 1.4 à 1.6." } } } },
+        "responses": {
+          "201": { "description": "Reçu", "content": { "application/json": { "schema": { "type": "object", "properties": {
+            "id": { "type": "integer" }, "components": { "type": "integer" }, "vulnerable_components": { "type": "integer" },
+            "checked": { "type": "boolean" }, "problems": { "type": "array", "items": { "type": "string" } } } } } } },
+          "400": { "description": "Document refusé", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "413": { "description": "Trop volumineux" }
+        }
+      }
+    },
+    "/api/v1/components/check": {
+      "post": {
+        "summary": "Vulnérabilités connues d'une liste de composants",
+        "description": "Portée `vulns:write`. 1 000 composants au plus ; sources actives de l'organisation (OSV.dev par défaut).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": {
+          "components": { "type": "array", "items": { "$ref": "#/components/schemas/Component" } } } } } } },
+        "responses": { "200": { "description": "Correspondances", "content": { "application/json": { "schema": { "type": "object", "properties": {
+          "matches": { "type": "array", "items": { "type": "object", "properties": {
+            "component": { "$ref": "#/components/schemas/Component" },
+            "advisories": { "type": "array", "items": { "$ref": "#/components/schemas/Advisory" } } } } },
+          "problems": { "type": "array", "items": { "type": "string" } } } } } } } }
+      }
+    },
+    "/api/v1/cves": { "get": { "summary": "CVE de l'organisation (dernier scan)", "description": "Portée `vulns:read`. Chaque CVE porte son score de risque (champs de `CveRisk`).", "responses": { "200": { "description": "Liste", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/CveRisk" } } } } } } } },
+    "/api/v1/cves/{cve}": {
+      "get": {
+        "summary": "Détail d'une CVE : occurrences, triage, scores",
+        "description": "Portée `vulns:read`. `risk`, `risk_asset` et `risk_closed` donnent le score de la CVE ; chaque élément de `occurrences` porte `risk` (`OccurrenceRisk`).",
+        "parameters": [{ "name": "cve", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Détail", "content": { "application/json": { "schema": { "type": "object", "properties": {
+          "risk": { "type": ["number", "null"] }, "risk_asset": { "type": ["string", "null"] }, "risk_closed": { "type": "boolean" },
+          "occurrences": { "type": "array", "items": { "type": "object", "properties": { "risk": { "$ref": "#/components/schemas/OccurrenceRisk" } } } } } } } } },
+          "404": { "description": "Inconnue de l'organisation" } }
+      }
+    },
+    "/api/v1/images": { "get": { "summary": "Images et leurs vulnérabilités", "description": "Portée `vulns:read`.", "responses": { "200": { "description": "Liste" } } } },
+    "/api/v1/summary": { "get": { "summary": "Compteurs (sévérités, dette, nouveautés)", "description": "Portée `vulns:read`.", "responses": { "200": { "description": "Synthèse" } } } },
+    "/api/v1/triage/{cve}": {
+      "post": {
+        "summary": "Décision de triage",
+        "description": "Portée `vulns:write`.",
+        "parameters": [{ "name": "cve", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Triage" } } } },
+        "responses": { "200": { "description": "Enregistrée" } }
+      },
+      "delete": {
+        "summary": "Retirer la décision",
+        "description": "Portée `vulns:write`.",
+        "parameters": [{ "name": "cve", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "204": { "description": "Retirée" } }
+      }
+    },
+    "/api/v1/export/triage.json": { "get": { "summary": "Export des décisions de triage", "description": "Portée `vulns:read`.", "responses": { "200": { "description": "JSON" } } } },
+    "/api/v1/export/triage.csv": { "get": { "summary": "Export des décisions de triage (CSV)", "description": "Portée `vulns:read`.", "responses": { "200": { "description": "CSV" } } } },
+    "/api/v1/scans": {
+      "get": { "summary": "Historique des scans", "description": "Portée `scans:write`.", "responses": { "200": { "description": "Liste" } } },
+      "post": { "summary": "Lancer un scan", "description": "Portée `scans:write`.", "responses": { "202": { "description": "Lancé" }, "409": { "description": "Un scan est en cours" } } }
+    },
+    "/api/v1/org/risk": {
+      "get": { "summary": "Réglages du facteur de risque de l'organisation", "description": "Session d'un administrateur de l'organisation (aucune portée de jeton n'y donne accès).", "security": [], "responses": { "200": { "description": "`{ok, result}`", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "result": { "$ref": "#/components/schemas/RiskSettings" } } } } } } } },
+      "put": { "summary": "Enregistrer les réglages du facteur de risque", "description": "Session d'un administrateur de l'organisation, jeton CSRF. Un champ absent prend sa valeur par défaut ; entrée d'audit ancien → nouveau.", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RiskSettings" } } } },
+        "responses": { "200": { "description": "Enregistrés" }, "422": { "description": "Champ fautif", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } } } }
+    },
+    "/api/v1/org/risk/preview": {
+      "get": { "summary": "Aperçu du score de quatre cas types", "description": "Session d'un administrateur de l'organisation. Sans paramètre, réglages enregistrés ; sinon les valeurs saisies (`formula`, `importance_weight`, `exposure_weight`, `coefficients.<exposition>`, `severity`, `default_sort`).", "security": [],
+        "responses": { "200": { "description": "Cas types" }, "422": { "description": "Champ fautif", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } } } }
+    },
+    "/api/v1/openapi.json": { "get": { "summary": "Cette description", "responses": { "200": { "description": "OpenAPI 3.1" } } } }
+  }
+}

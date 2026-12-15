@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Vulnérabilités</h1>
+    <p class="page-lead">CVE de tout le parc — images de conteneur déployées, machines — quelle que soit la source qui les a relevées (AWS Inspector, Microsoft Defender…), agrégées sur le dernier scan réussi. Le filtre <em>Source</em> isole une source ; cliquez une ligne pour ouvrir sa fiche.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="{{ export_href }}" download>Exporter CSV</a>
+    <a class="button" href="/api/v1/export/triage.csv" download>Export triage</a>
+    <a class="button" href="/reports/triage" target="_blank" rel="noopener" title="Décisions de triage prises entre deux dates, dans l'ordre, imprimable en PDF">Rapport de traitement</a>
+    {% if has_scan %}<button type="button" data-action="scores-refresh" title="Relit les scores CVSS et EPSS d'ENISA, de cve.org et de FIRST pour toutes les CVE du scan courant, sans nouveau scan">Rafraîchir CVSS / EPSS</button>{% endif %}
+  </div>
+</section>
+
+{% if !has_scan %}
+<section class="card empty-state">
+  <h2>Aucun scan réussi pour l'instant</h2>
+  <p>Configurez une source — l'<a href="/aws">accès AWS</a> ou <a href="/admin/defender">Microsoft Defender</a> — puis lancez un premier scan depuis la page <a href="/scans">Scans</a>.</p>
+</section>
+{% else %}
+<section class="tiles" aria-label="Synthèse">
+  <a class="tile" href="/">
+    <div class="tile-label">CVE actives</div>
+    <div class="tile-value">{{ summary.cves }}</div>
+    <div class="tile-meta">{{ summary.images }} images · {{ summary.containers }} conteneurs</div>
+  </a>
+  <a class="tile tile-critical" href="/?severity=CRITICAL&amp;severity=HIGH">
+    <div class="tile-label">Critiques + hautes</div>
+    <div class="tile-value">{{ summary.by_severity[0] + summary.by_severity[1] }}</div>
+    <div class="tile-meta">{{ summary.by_severity[0] }} critiques</div>
+    <div class="tile-meta">{{ summary.debt_by_severity[0] }} critiques non traitées</div>
+  </a>
+  <a class="tile tile-accent" href="/debt">
+    <div class="tile-label">Dette — à trier</div>
+    <div class="tile-value accent">{{ summary.debt }}</div>
+    <div class="tile-meta">{{ summary.triaged }} décisions posées</div>
+  </a>
+  <a class="tile" href="/?reveal=new">
+    <div class="tile-label">Nouvelles</div>
+    <div class="tile-value">{{ summary.new }}</div>
+    <div class="tile-meta">depuis le scan précédent</div>
+  </a>
+  <a class="tile" href="/?reveal=exploit">
+    <div class="tile-label">Exploit public</div>
+    <div class="tile-value">{{ summary.exploitable }}</div>
+    <div class="tile-meta">exploitAvailable = YES</div>
+  </a>
+</section>
+
+<section class="card">
+  <div class="card-bar">Répartition par sévérité</div>
+  <div class="card-body">
+    <div class="sevbar" role="img" aria-label="Répartition des CVE par sévérité">
+      {% for b in bars %}{% if b.count > 0 %}<a class="seg sev-bg-{{ b.class }}" data-pct="{{ b.pct }}" href="{{ b.href }}" title="{{ b.label }} : {{ b.count }}"></a>{% endif %}{% endfor %}
+    </div>
+    <ul class="legend">
+      {% for b in bars %}<li><a href="{{ b.href }}"><span class="sev-dot sev-bg-{{ b.class }}"></span>{{ b.label }} <strong>{{ b.count }}</strong></a></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% include "_filters.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>{{ pager.total }} CVE</span><span class="hint">Tri : cliquez un en-tête</span></div>
+  <div class="table-wrap">
+    <table class="data cve-table">
+      <thead><tr><th class="col-new"><span class="visually-hidden">Nouvelle</span></th>{% include "_heads.html" %}<th>Signaux</th><th>Triage</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="clickable" data-cve="{{ row.cve }}" tabindex="0">
+          <td class="col-new">{% if row.is_new %}<span class="badge-new">NEW</span>{% endif %}</td>
+          <td class="cve-cell">
+            <span class="mono strong">{{ row.cve }}</span>
+            {% if !row.title.is_empty() %}<span class="sub">{{ row.title }}</span>{% endif %}
+          </td>
+          <td class="num"><span class="sev sev-{{ row.sev_class }}">{{ row.severity }}</span></td>
+          <td class="num">{{ row.images }}{% if row.machines > 0 %}<span class="sub" title="Machines Defender touchées">{{ row.machines }} mach.</span>{% endif %}</td>
+          {% include "_states.html" %}
+          <td class="mono small">{{ row.packages }}{% if row.packages_more > 0 %} <span class="more">+{{ row.packages_more }}</span>{% endif %}{% for (v, l) in row.layers %} <span class="layer layer-{{ v }}">{{ l }}</span>{% endfor %}</td>
+          <td class="num mono">{{ row.score }}{% if !row.score_source.is_empty() %}<span class="src" title="Source du score CVSS">{{ row.score_source }}</span>{% endif %}</td>
+          <td class="num mono{% if row.epss_high %} hot{% endif %}">{{ row.epss }}{% if !row.epss_source.is_empty() %}<span class="src" title="Source de l'EPSS">{{ row.epss_source }}</span>{% endif %}</td>
+          <td class="num mono risk-cell">{% if row.risk_band > 0 %}<span class="risk risk-{{ row.risk_band }}{% if row.risk_closed %} risk-closed{% endif %}" title="{{ row.risk_title }}">{{ row.risk }}</span>{% if row.risk_defaulted %}<span class="src risk-default" title="Contexte par défaut : l'importance ou l'exposition de l'élément n'est pas renseignée (classification par défaut de l'organisation)">défaut</span>{% endif %}{% if row.risk_closed %}<span class="src" title="Toutes les occurrences sont traitées">traitée</span>{% endif %}{% else %}—{% endif %}</td>
+          <td class="num mono small">{{ row.last_in_use }}</td>
+          <td class="signals">
+            {% if row.exploit %}<span class="pill st-danger" title="Exploit public disponible">Exploit</span>{% endif %}
+            {% if row.fix %}<span class="pill st-ok" title="Correctif disponible">Fix</span>{% endif %}
+            {% for src in row.sources %} <span class="pill muted" title="Vu aussi par">{{ src }}</span>{% endfor %}
+          </td>
+          {% include "_triage.html" %}
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="empty">Aucune CVE pour ces filtres.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "_pager.html" %}
+</section>
+{% endblock %}

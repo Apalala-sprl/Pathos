@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Scans</h1>
+    <p class="page-lead">Chaque scan lit les findings Inspector des images ECR de la région choisie, puis remplace la vue courante. Planification : {{ interval }}. Un seul scan à la fois.</p>
+  </div>
+  <div class="actions">
+    {% if running %}
+    <button type="button" class="primary" disabled><span class="spinner" aria-hidden="true"></span> Scan en cours…</button>
+    {% else %}
+    <button type="button" class="primary" data-action="scan">Lancer un scan</button>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Paramètres des scans</div>
+  <form class="card-body settings-form" data-form="settings">
+    <label class="field"><span>Région AWS (Inspector et Lambda)</span>
+      <select name="region">
+        {% for r in regions %}<option value="{{ r.0 }}"{% if r.2 %} selected{% endif %}>{{ r.1 }}</option>{% endfor %}
+      </select>
+    </label>
+    <fieldset class="field choice">
+      <legend>Images importées</legend>
+      <label><input type="radio" name="scope" value="in_use"{% if scope == "in_use" %} checked{% endif %}> <strong>Utilisées</strong> <span class="hint">— en cours d'exécution sur ECS / EKS (usage Inspector) ou derrière une fonction Lambda</span></label>
+      <label><input type="radio" name="scope" value="all"{% if scope == "all" %} checked{% endif %}> <strong>Toutes</strong> <span class="hint">— toutes les images ECR analysées par Inspector, même inutilisées</span></label>
+    </fieldset>
+    <div class="actions"><button type="submit" class="primary">Enregistrer</button></div>
+    <p class="hint">S'applique aux scans suivants, manuels et planifiés. Les nouveautés et le différentiel comparent toujours deux scans de même région et même périmètre.</p>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Historique</span><span class="count">{{ scans.len() }}</span></div>
+  {% if scans.is_empty() %}
+  <p class="empty">Aucun scan pour le moment.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th class="num">#</th><th>Début (UTC)</th><th>Durée</th><th>Statut</th><th>Région</th><th>Images</th><th>Identifiants</th><th class="num">Findings</th><th class="num">CVE</th><th>Erreur / avertissement</th></tr></thead>
+      <tbody>
+        {% for s in scans %}
+        <tr>
+          <td class="num mono">{{ s.id }}</td>
+          <td class="mono">{{ s.started }}</td>
+          <td class="mono">{{ s.duration }}</td>
+          <td><span class="pill status-{{ s.status }}">{{ s.status_label }}</span></td>
+          <td class="mono">{{ s.region }}</td>
+          <td>{{ s.scope }}</td>
+          <td>{{ s.credentials }}</td>
+          <td class="num">{{ s.findings }}</td>
+          <td class="num">{{ s.cves }}</td>
+          <td class="error-cell">{% if !s.error.is_empty() %}{{ s.error }}{% else if !s.warning.is_empty() %}<span class="warn-text">{{ s.warning }}</span>{% else %}<span class="hint">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+<nav class="subnav" aria-label="Administration">
+  {% if layout.admin %}<a href="/admin"{% if admin_tab == "users" %} class="active" aria-current="page"{% endif %}>Utilisateurs</a>
+  <a href="/admin/platform"{% if admin_tab == "platform" %} class="active" aria-current="page"{% endif %}>Organisations</a>{% endif %}
+  {% if layout.access.org_admin > 0 %}<a href="/admin/org"{% if admin_tab == "org" %} class="active" aria-current="page"{% endif %}>Organisation</a>
+  <a href="/admin/audit"{% if admin_tab == "audit" %} class="active" aria-current="page"{% endif %}>Journal</a>
+  <a href="/admin/tokens"{% if admin_tab == "tokens" %} class="active" aria-current="page"{% endif %}>Jetons d'API</a>
+  <a href="/admin/indicators"{% if admin_tab == "indicators" %} class="active" aria-current="page"{% endif %}>Indicateurs</a>{% endif %}
+  {% if layout.access.connectors > 0 %}
+  <a href="/admin/aws"{% if admin_tab == "aws" %} class="active" aria-current="page"{% endif %}>Accès AWS</a>
+  <a href="/admin/sonarqube"{% if admin_tab == "sonar" %} class="active" aria-current="page"{% endif %}>SonarQube</a>
+  <a href="/admin/gitlab"{% if admin_tab == "gitlab" %} class="active" aria-current="page"{% endif %}>GitLab</a>
+  <a href="/admin/gitea"{% if admin_tab == "gitea" %} class="active" aria-current="page"{% endif %}>Gitea</a>
+  <a href="/admin/defender"{% if admin_tab == "defender" %} class="active" aria-current="page"{% endif %}>Microsoft Defender</a>
+  <a href="/admin/layers"{% if admin_tab == "layers" %} class="active" aria-current="page"{% endif %}>Couches</a>
+  <a href="/admin/sources"{% if admin_tab == "sources" %} class="active" aria-current="page"{% endif %}>Sources</a>
+  {% endif %}
+  {% if layout.admin %}<a href="/admin/network"{% if admin_tab == "network" %} class="active" aria-current="page"{% endif %}>Réseau</a>{% endif %}
+</nav>

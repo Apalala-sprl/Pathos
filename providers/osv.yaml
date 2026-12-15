@@ -1,0 +1,33 @@
+# OSV.dev — open vulnerabilities for packages of every ecosystem (npm, PyPI, Maven, Go,
+# crates.io, NuGet, Debian, Alpine…), identified by Package URL. https://google.github.io/osv.dev/api/
+id: osv
+name: OSV.dev
+base_url: https://api.osv.dev
+query:
+  method: POST
+  path: /v1/querybatch
+  batch: 500
+  wrap: queries
+  item:
+    package:
+      purl: "{purl}"
+    version: "{version}"
+  # Operating system packages: by OSV ecosystem (Debian:12, Ubuntu:22.04:LTS, Alpine:v3.19…).
+  item_ecosystem:
+    package:
+      name: "{name}"
+      ecosystem: "{ecosystem}"
+    version: "{version}"
+  results: results
+  ids: vulns[].id
+detail:
+  method: GET
+  path: /v1/vulns/{id}
+fields:
+  aliases: aliases[]
+  summary: summary
+  severity: database_specific.severity
+  score: severity[type=CVSS_V3].score
+  fixed: affected[].ranges[].events[].fixed
+  published: published
+  modified: modified

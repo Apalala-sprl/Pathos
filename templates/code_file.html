@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="/static/highlight.min.js?v={{ layout.v }}" defer></script>{% if html.contains("<pre class=\"mermaid\">") %}<script src="/static/mermaid.min.js?v={{ layout.v }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin">
+  <a href="/code">Code</a>
+  {% for c in crumbs %}<span aria-hidden="true">/</span>{% if loop.last %}<strong>{{ c.0 }}</strong>{% else %}<a href="{{ c.1 }}">{{ c.0 }}</a>{% endif %}{% endfor %}
+</nav>
+
+<section class="card">
+  <div class="card-bar row-head">
+    <span class="mono">{{ path }}</span>
+    <span class="actions">
+      {% if let Some(t) = toggle %}<a class="button small" href="{{ t.1 }}">{{ t.0 }}</a>{% endif %}
+      <a class="button small" href="{{ tree }}">Dossier</a>
+      {% if let Some(url) = external %}<a class="button small" href="{{ url }}" target="_blank" rel="noopener noreferrer">Ouvrir dans {{ project.source }}</a>{% endif %}
+    </span>
+  </div>
+  {% if let Some(e) = error %}
+  <p class="card-body st-failed">{{ e }}</p>
+  {% else if kind == "markdown" %}
+  <article class="card-body markdown">{{ html|safe }}</article>
+  {% else if kind == "image" %}
+  <div class="card-body file-media"><img src="{{ raw }}" alt="{{ path }}"></div>
+  {% else if kind == "video" %}
+  <div class="card-body file-media"><video src="{{ raw }}" controls preload="metadata"></video></div>
+  {% else if kind == "audio" %}
+  <div class="card-body file-media"><audio src="{{ raw }}" controls preload="metadata"></audio></div>
+  {% else if kind == "pdf" %}
+  <p class="card-body">Document PDF : <a class="button small" href="{{ raw }}" target="_blank" rel="noopener">Ouvrir le PDF</a></p>
+  {% else %}
+  <div class="code-view" data-hl="{{ path }}">
+    <table>
+      <tbody>
+        {% for l in lines %}<tr id="L{{ l.n }}"><td class="ln"><a href="#L{{ l.n }}">{{ l.n }}</a></td><td class="src">{{ l.text }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

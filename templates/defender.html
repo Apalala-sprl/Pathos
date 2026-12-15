@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Microsoft Defender</h1>
+    <p class="page-lead">Import en lecture seule des vulnérabilités vues par Microsoft Defender : les <strong>machines</strong> (serveurs et postes, Defender Vulnerability Management) et les <strong>images de conteneur</strong> (Defender for Cloud). Les constats rejoignent ceux d'AWS Inspector dans les mêmes listes, avec leur source.</p>
+  </div>
+</section>
+{% let admin_tab = "defender" %}
+{% include "_admin_nav.html" %}
+
+{% if disabled_by_env %}
+<div class="alert warn">Connecteur désactivé sur cette instance (<code>PATHOS_DEFENDER=false</code>) : aucun appel à Microsoft, la configuration reste consultable.</div>
+{% endif %}
+{% if status == "secret_expired" %}
+<div class="alert danger">Le secret client a expiré : la synchronisation est suspendue. Créez un nouveau secret dans Entra ID et enregistrez-le ci-dessous.</div>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Connexion</div>
+    <form class="card-body stack" data-form="defender" autocomplete="off">
+      <label class="field"><span>Tenant (identifiant ou domaine)</span>
+        <input name="tenant_id" required maxlength="253" value="{{ tenant_id }}" placeholder="contoso.onmicrosoft.com" spellcheck="false">
+      </label>
+      <label class="field"><span>Identifiant d'application (client)</span>
+        <input name="client_id" required maxlength="36" value="{{ client_id }}" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false">
+      </label>
+      <label class="field"><span>Secret client{% if present %} <span class="hint">(enregistré {{ secret_hint }} — laisser vide pour le garder)</span>{% endif %}</span>
+        <input name="secret" type="password" maxlength="1024" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"{% if !present %} required{% endif %}>
+      </label>
+
+      <fieldset class="chips-field">
+        <legend>Sources</legend>
+        <label class="chip-check"><input type="checkbox" name="machines"{% if machines %} checked{% endif %}><span>Machines (Defender Vulnerability Management)</span></label>
+        <label class="chip-check"><input type="checkbox" name="images"{% if images %} checked{% endif %}><span>Images de conteneur (Defender for Cloud)</span></label>
+      </fieldset>
+      <label class="field"><span>Abonnements Azure pour les images <span class="hint">(un identifiant par ligne)</span></span>
+        <textarea name="subscriptions" rows="2" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000">{{ subscriptions }}</textarea>
+      </label>
+
+      <fieldset class="scope-box">
+        <legend>Périmètre des machines</legend>
+        <p class="hint">Les critères se combinent par <strong>ET</strong>, les valeurs d'un même critère par <strong>OU</strong> (une par ligne). Les exclusions l'emportent sur tout, les inclusions sur les critères. Motifs : <code>*</code> et <code>?</code>.</p>
+        <div class="chips-field">
+          <span class="legend-inline">Type</span>
+          <label class="chip-check"><input type="checkbox" name="kind_server"{% if kind_server %} checked{% endif %}><span>Serveurs</span></label>
+          <label class="chip-check"><input type="checkbox" name="kind_workstation"{% if kind_workstation %} checked{% endif %}><span>Postes</span></label>
+        </div>
+        <div class="scope-grid">
+          <label class="field"><span>Groupes Defender</span><textarea name="groups" rows="2" spellcheck="false">{{ groups }}</textarea></label>
+          <label class="field"><span>Étiquettes</span><textarea name="tags" rows="2" spellcheck="false">{{ tags }}</textarea></label>
+          <label class="field"><span>Systèmes <span class="hint">(contient)</span></span><textarea name="os" rows="2" spellcheck="false" placeholder="WindowsServer&#10;Linux">{{ os }}</textarea></label>
+          <label class="field"><span>Motifs de nom</span><textarea name="name_patterns" rows="2" spellcheck="false" placeholder="srv-*">{{ name_patterns }}</textarea></label>
+          <label class="field"><span>Toujours inclure</span><textarea name="include" rows="2" spellcheck="false">{{ include }}</textarea></label>
+          <label class="field"><span>Toujours exclure</span><textarea name="exclude" rows="2" spellcheck="false">{{ exclude }}</textarea></label>
+        </div>
+        <label class="chip-check"><input type="checkbox" name="scope_confirmed_all"{% if scope_confirmed_all %} checked{% endif %}><span>Sans règle : importer <strong>tout le parc</strong></span></label>
+        <div class="actions"><button type="button" data-action="defender-preview">Aperçu du périmètre</button></div>
+        <div class="defender-preview hint" aria-live="polite">{% if machines_known > 0 %}Dernière lecture : {{ machines_in_scope }} machine(s) retenue(s) sur {{ machines_known }}.{% endif %}</div>
+        {% if !scope_changed.is_empty() %}<p class="hint">Périmètre modifié le {{ scope_changed }}.</p>{% endif %}
+      </fieldset>
+
+      <label class="chip-check"><input type="checkbox" name="enabled"{% if enabled || !present %} checked{% endif %}><span>Connecteur actif (synchronisation après chaque scan)</span></label>
+
+      <div class="actions">
+        <button type="submit" class="primary">Vérifier et enregistrer</button>
+        {% if present %}
+        <button type="button" data-action="defender-test">Tester</button>
+        <button type="button" data-action="defender-sync">Synchroniser</button>
+        <button type="button" class="danger" data-action="defender-clear">Effacer</button>
+        {% endif %}
+      </div>
+      <div class="defender-test" aria-live="polite"></div>
+      <p class="hint">Pathos demande un jeton à Entra ID avant d'enregistrer. Le secret est chiffré avec la clé d'instance et n'est jamais renvoyé par l'interface ni l'API. Le proxy (<code>HTTPS_PROXY</code>) et la CA d'entreprise (<code>PATHOS_EXTRA_CA_FILE</code>) s'appliquent comme pour AWS.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">État</div>
+    <div class="card-body stack">
+      {% if present %}
+      <dl class="kv">
+        <dt>Tenant</dt><dd class="mono">{{ tenant_id }}</dd>
+        <dt>État</dt><dd>{{ status_label }}</dd>
+        <dt>Vérifié</dt><dd>{{ validated }} UTC</dd>
+        <dt>Machines</dt><dd>{{ machines_in_scope }} retenue(s) sur {{ machines_known }} connue(s)</dd>
+      </dl>
+      {% else %}
+      <p class="hint">Aucune connexion enregistrée.</p>
+      {% endif %}
+      <p><strong>Application Entra ID</strong> — lecture seule, rien d'autre :</p>
+      <ul class="hint">
+        <li><strong>Machines</strong> : permissions d'application <code>Machine.Read.All</code> et <code>Vulnerability.Read.All</code> de l'API <em>WindowsDefenderATP</em>, avec consentement administrateur.</li>
+        <li><strong>Images</strong> : rôle <em>Reader</em> (Lecteur) sur chaque abonnement Azure choisi ; Defender for Containers doit y être activé (et le connecteur AWS de Defender pour les registres ECR).</li>
+        <li><strong>Secret</strong> : notez sa date d'expiration ; une fois expiré, Pathos suspend la synchronisation et l'affiche ici.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Journal des synchronisations</span><span class="hint">20 dernières</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Début</th><th>Source</th><th>Déclencheur</th><th>Résultat</th><th class="num">Constats</th><th class="num">Machines</th><th>Erreur</th></tr></thead>
+      <tbody>
+        {% for s in syncs %}
+        <tr>
+          <td class="mono small">{{ s.started }}</td>
+          <td>{{ s.source }}</td>
+          <td>{{ s.trigger }}</td>
+          <td><span class="pill {{ s.class }}">{{ s.result }}</span></td>
+          <td class="num">{{ s.items }}</td>
+          <td class="num mono">{{ s.machines }}</td>
+          <td class="small">{{ s.error }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty">Aucune synchronisation.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

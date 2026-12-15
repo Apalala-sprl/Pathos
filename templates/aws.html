@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Accès AWS</h1>
+    <p class="page-lead">Connexion de Pathos à AWS Inspector et Lambda (lecture seule). Région <span class="mono">{{ region }}</span>, images importées : {{ scope }} (<a href="/scans">modifier</a>). Ordre de choix des identifiants pour chaque scan : session SSO valide, puis clés de secours, puis l'environnement du conteneur (rôle IAM de tâche ECS / instance EC2, variables d'environnement).</p>
+  </div>
+</section>
+{% let admin_tab = "aws" %}
+{% include "_admin_nav.html" %}
+
+<section class="card current-origin origin-{{ origin_key }}">
+  <div class="card-body row-head">
+    <div>
+      <div class="tile-label">Prochain scan</div>
+      <div class="tile-value">{{ origin }}</div>
+    </div>
+    <span class="status-dot big" aria-hidden="true"></span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">1 · IAM Identity Center (SSO)</div>
+    <div class="card-body stack">
+      {% if sso_configured %}
+      <dl class="kv">
+        <dt>Portail</dt><dd>{{ sso_start_url }}</dd>
+        <dt>Compte</dt><dd>{{ sso_account }}</dd>
+        <dt>Rôle</dt><dd>{{ sso_role }}</dd>
+        <dt>Session</dt><dd>{% if sso_valid %}<span class="st-ok">valide</span> jusqu'au {{ sso_expires }} UTC{% else %}<span class="st-expired">absente ou expirée</span>{% endif %}</dd>
+      </dl>
+      <div class="actions">
+        <button type="button" class="primary" data-action="sso-login">{% if sso_valid %}Renouveler la session{% else %}Connecter le SSO{% endif %}</button>
+        {% if sso_valid %}<button type="button" class="danger" data-action="sso-logout">Oublier la session</button>{% endif %}
+      </div>
+      <p class="hint">Flux « device code » : Pathos affiche un code et un lien ; validez-les dans votre navigateur. Aucune CLI AWS ni dossier <code>~/.aws</code> n'est nécessaire. Les jetons sont chiffrés dans la base.</p>
+      {% else %}
+      <p class="explain">Non configuré. Renseignez <code>PATHOS_SSO_START_URL</code>, <code>PATHOS_SSO_REGION</code>, <code>PATHOS_SSO_ACCOUNT_ID</code> et <code>PATHOS_SSO_ROLE_NAME</code> dans le fichier <code>.env</code>, puis redémarrez le conteneur.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">2 · Clés de secours (STS temporaires)</div>
+    <div class="card-body stack">
+      {% if fallback_present %}
+      <dl class="kv">
+        <dt>Clé</dt><dd>…{{ fallback_hint }}</dd>
+        <dt>Compte</dt><dd>{{ fallback_account }}</dd>
+        <dt>Identité</dt><dd>{{ fallback_principal }}</dd>
+        <dt>Validées</dt><dd>{{ fallback_validated }} UTC</dd>
+      </dl>
+      {% else %}
+      <p class="hint">Aucune clé enregistrée.</p>
+      {% endif %}
+      <form class="stack" data-form="fallback" autocomplete="off">
+        <label class="field"><span>ID de clé d'accès</span><input type="password" name="access_key_id" required autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false" placeholder="ASIA…"></label>
+        <label class="field"><span>Clé secrète</span><input type="password" name="secret_access_key" required autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"></label>
+        <label class="field"><span>Session token</span><input type="password" name="session_token" required autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"></label>
+        <div class="actions">
+          <button type="submit" class="primary">Valider et enregistrer</button>
+          {% if fallback_present %}<button type="button" class="danger" data-action="fallback-clear">Effacer</button>{% endif %}
+        </div>
+      </form>
+      <p class="hint">Vérifiées par <code>sts:GetCallerIdentity</code> avant d'être chiffrées. Jamais renvoyées par l'interface ni l'API. Elles expirent avec la session qui les a émises.</p>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-bar">3 · Environnement du conteneur et droits nécessaires</div>
+  <div class="card-body stack">
+    <p>Sans SSO ni clés de secours, Pathos utilise la chaîne standard AWS : variables <code>AWS_ACCESS_KEY_ID</code>…, rôle de tâche ECS, rôle d'instance EC2 (IMDSv2), web identity (EKS). Droits en lecture seule nécessaires :</p>
+    <pre class="code-block">{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": [
+      "inspector2:ListFindings",
+      "lambda:ListFunctions",
+      "lambda:ListAliases",
+      "lambda:GetFunction"
+    ],
+    "Resource": "*"
+  }]
+}</pre>
+    <p class="hint">Les droits <code>lambda:*</code> servent à retrouver les images des fonctions Lambda, qu'Inspector ne compte pas comme « en usage ». Sans eux, le scan aboutit quand même, avec un avertissement, mais sans les images Lambda. <code>lambda:GetFunction</code> n'est appelé que sur les fonctions de type image.</p>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>SonarQube</h1>
+    <p class="page-lead">Connexion de Pathos à SonarQube (Server ou Cloud), en lecture seule : elle sert à relier les images aux projets qui les produisent, puis à vérifier dans le code si une librairie vulnérable est réellement utilisée.</p>
+  </div>
+</section>
+{% let admin_tab = "sonar" %}
+{% include "_admin_nav.html" %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Connexion</div>
+    <form class="card-body stack" data-form="sonar" autocomplete="off">
+      <label class="field"><span>URL du serveur</span>
+        <input name="url" type="url" required maxlength="512" value="{{ url }}" placeholder="https://sonarqube.exemple.be" spellcheck="false" autocomplete="off" data-default="https://sonarcloud.io" data-remember="sonar" data-stored="{{ present }}">
+      </label>
+      <label class="field"><span>Organisation <span class="hint">(SonarQube Cloud uniquement)</span></span>
+        <input name="organization" maxlength="255" value="{{ organization }}" spellcheck="false">
+      </label>
+      <label class="field"><span>Jeton utilisateur{% if present %} <span class="hint">(laisser vide pour garder le jeton enregistré)</span>{% endif %}</span>
+        <input name="token" type="password" maxlength="512" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"{% if !present %} required{% endif %} placeholder="squ_…">
+      </label>
+      <label class="chip-check"><input type="checkbox" name="insecure_tls"{% if insecure_tls %} checked{% endif %}><span>Ne pas vérifier le certificat du serveur</span></label>
+      <p class="hint">Seulement pour un certificat auto-signé ou d'une autorité inconnue de Pathos. Sans vérification, quiconque se place sur le chemin peut lire le jeton : préférez ajouter l'autorité (<code>PATHOS_EXTRA_CA_FILE</code>).</p>
+      <div class="actions">
+        <button type="submit" class="primary">Vérifier et enregistrer</button>
+        {% if present %}
+        <button type="button" data-action="sonar-test">Tester</button>
+        <button type="button" class="danger" data-action="sonar-clear">Effacer</button>
+        {% endif %}
+      </div>
+      <p class="hint">Pathos vérifie l'URL et le jeton auprès de SonarQube avant de les enregistrer. Le jeton est chiffré avec la clé d'instance et n'est jamais renvoyé par l'interface ni l'API. Le proxy (<code>HTTPS_PROXY</code>) et la CA d'entreprise (<code>PATHOS_EXTRA_CA_FILE</code>) s'appliquent comme pour AWS.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">État</div>
+    <div class="card-body stack">
+      {% if present %}
+      <dl class="kv">
+        <dt>Serveur</dt><dd class="mono">{{ url }}</dd>
+        {% if !organization.is_empty() %}<dt>Organisation</dt><dd class="mono">{{ organization }}</dd>{% endif %}
+        <dt>Version</dt><dd class="mono">{{ server_version }}</dd>
+        <dt>Vérifié</dt><dd>{{ validated }} UTC</dd>
+        {% if insecure_tls %}<dt>Certificat</dt><dd><span class="pill st-danger">non vérifié</span></dd>{% endif %}
+        <dt>Liens</dt><dd><a href="/projects">{{ links }} lien(s) image ↔ projet</a></dd>
+      </dl>
+      {% else %}
+      <p class="hint">Aucune connexion enregistrée.</p>
+      {% endif %}
+      <p>Droits du jeton : un <strong>jeton utilisateur</strong> d'un compte de service, avec <em>Browse</em> sur les projets à relier et <em>See Source Code</em> pour l'analyse d'usage. Aucun droit d'administration ni d'analyse n'est nécessaire.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

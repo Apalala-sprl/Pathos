@@ -1,0 +1,98 @@
+# Pathos — déploiement client.
+#
+#   docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 compose     > docker-compose.yml
+#   docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 env-example > .env
+#   # renseigner .env (clé d'instance, administrateur, accès AWS) ; mot de passe de la base :
+#   docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 gen-key > db-password && chmod 644 db-password   # lu par Pathos (uid 65532) ; dossier privé
+#   docker compose pull
+#   docker compose up -d
+#
+# L'interface écoute sur 127.0.0.1:8090 : placez-la derrière votre reverse proxy
+# TLS, ou changez PATHOS_BIND en connaissance de cause.
+#
+# Sauvegarde de la base (avec la clé d'instance, sans laquelle les secrets sont illisibles) :
+#   docker compose exec -T db pg_dump -Fc -U pathos pathos > pathos-$(date +%F).dump
+
+services:
+  pathos:
+    image: ${PATHOS_IMAGE:?définissez PATHOS_IMAGE dans .env}
+    container_name: pathos
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PATHOS_DATABASE_URL: postgres://pathos@db:5432/pathos
+      PATHOS_DATABASE_PASSWORD_FILE: /run/secrets/db-password
+    secrets: [db-password]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PATHOS_BIND:-127.0.0.1}:${PATHOS_PORT:-8090}:8090"
+    volumes:
+      # Clé d'instance si générée, mot de passe initial ; base 1.x à migrer (pathos.db).
+      - pathos-data:/data
+      # CA d'entreprise pour un proxy qui intercepte TLS (facultatif) :
+      # - /etc/ssl/certs/corp-ca.pem:/etc/pathos/corp-ca.pem:ro
+    # Durcissement : système de fichiers en lecture seule, aucune capacité,
+    # pas d'élévation de privilèges, ressources bornées.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  db:
+    image: postgres:17-alpine
+    container_name: pathos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pathos
+      POSTGRES_DB: pathos
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+      # Ordre octet par octet et UTF-8, quel que soit l'hôte.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    secrets: [db-password]
+    volumes:
+      - pathos-pgdata:/var/lib/postgresql/data
+    # Aucun port publié : seul Pathos, sur le réseau de la stack, y accède.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pathos -d pathos"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+secrets:
+  db-password:
+    file: ./db-password
+
+volumes:
+  pathos-data:
+    name: pathos-data
+  pathos-pgdata:
+    name: pathos-pgdata
+
+# Hôte derrière un VPN : si les connexions s'ouvrent mais restent muettes
+# (« minimum throughput … 0 B/s »), réduisez le MTU du réseau Docker, puis
+# docker compose down && docker compose up -d (le volume est conservé).
+# networks:
+#   default:
+#     driver_opts:
+#       com.docker.network.driver.mtu: 1400

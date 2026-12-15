@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Pathos — traitement des CVE du {{ from }} au {{ to }}</title>
+  <link rel="stylesheet" href="/static/print.css?v={{ crate::views::asset_v() }}">
+  <script src="/static/app.js?v={{ crate::views::asset_v() }}" defer></script>
+</head>
+<body class="print">
+  <header class="report-head">
+    <div>
+      <div class="kicker">Pathos · by Apalala</div>
+      <h1>Traitement des CVE</h1>
+      <p>du {{ from }} au {{ to }} inclus · généré le {{ generated }} · {{ entries.len() }} décision{% if entries.len() > 1 %}s{% endif %} · {{ people }} personne{% if people > 1 %}s{% endif %}</p>
+    </div>
+    <div class="no-print report-tools">
+      <form method="get" action="/reports/triage">
+        <label>Du <input type="date" name="from" value="{{ from }}" required></label>
+        <label>au <input type="date" name="to" value="{{ to }}" required></label>
+        <button type="submit" class="secondary">Afficher</button>
+      </form>
+      <button type="button" data-action="print">Imprimer / enregistrer en PDF</button>
+    </div>
+  </header>
+
+  {% for e in entries %}
+  <section class="decision">
+    <h2><span class="step">{{ loop.index }}</span> <span class="mono">{{ e.cve }}</span> <span class="sev sev-{{ e.sev_class }}">{{ e.severity }}</span> <small>{{ e.at }} UTC</small></h2>
+    {% if !e.title.is_empty() %}<p class="title">{{ e.title }}</p>{% endif %}
+    {% if !e.description.is_empty() %}<p class="description">{{ e.description }}</p>{% endif %}
+    <p class="meta">
+      {% if !e.scores.is_empty() %}{{ e.scores }}<br>{% endif %}
+      {% if !e.packages.is_empty() %}paquets : <span class="mono">{{ e.packages }}</span><br>{% endif %}
+      {% if e.gone %}absente du dernier scan : détails indisponibles{% endif %}
+    </p>
+    <table>
+      <tbody>
+        <tr><th scope="row">Entités</th><td>{% for n in e.entities %}{{ n }}{% if !loop.last %}, {% endif %}{% else %}aucune entité rattachée{% endfor %}</td></tr>
+        <tr><th scope="row">Actifs</th><td>{% for a in e.assets %}<span class="mono">{{ a }}</span>{% if !loop.last %}, {% endif %}{% else %}—{% endfor %}</td></tr>
+        <tr><th scope="row">Décision</th><td><strong>{{ e.decision }}</strong> (avant : {{ e.previous }}) · {{ e.scope }}</td></tr>
+        <tr><th scope="row">Par</th><td>{{ e.by }}</td></tr>
+        <tr><th scope="row">Justification</th><td>{% if e.note.is_empty() %}<em>aucune</em>{% else %}{{ e.note }}{% endif %}</td></tr>
+      </tbody>
+    </table>
+  </section>
+  {% else %}
+  <p>Aucune décision de triage sur cette période.</p>
+  {% endfor %}
+</body>
+</html>

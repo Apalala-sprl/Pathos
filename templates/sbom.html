@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>SBOM</h1>
+    <p class="page-lead">Nomenclatures logicielles (CycloneDX) envoyées par la CI pour les images, applications et machines : la version courante de chaque actif, ses composants et ceux qui sont vulnérables d'après les sources de l'organisation (OSV.dev par défaut).</p>
+  </div>
+</section>
+<section class="card">
+  <div class="card-bar row-head"><span>Actifs</span><span class="count">{{ rows.len() }}</span></div>
+  {% if rows.is_empty() %}
+  <div class="card-body">
+    <p class="empty">Aucun SBOM reçu. Depuis la CI, avec un jeton d'API de portée <span class="mono">sbom:write</span> :</p>
+    <pre class="code-block">trivy image --format cyclonedx -o sbom.json mon-image:1.2.0
+curl -fsS -X POST "$PATHOS/api/v1/sbom?asset=acme/api&amp;kind=image&amp;version=1.2.0" \
+  -H "Authorization: Bearer $PATHOS_TOKEN" -H "Content-Type: application/json" --data-binary @sbom.json</pre>
+  </div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Actif</th><th>Type</th><th>Version</th><th>Reçu (UTC)</th><th class="num">Composants</th><th class="num">Vulnérables</th><th class="num">Avis</th><th>Vérification</th></tr></thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td><a href="/sbom/{{ s.id }}" class="strong mono">{{ s.asset }}</a></td>
+          <td>{{ s.kind }}</td>
+          <td class="mono small">{{ s.version }}</td>
+          <td class="mono small">{{ s.received_at }} · {{ s.received_by }}</td>
+          <td class="num">{{ s.components }}</td>
+          <td class="num">{% if s.vulnerable > 0 %}<strong class="sev-high">{{ s.vulnerable }}</strong>{% else %}0{% endif %}</td>
+          <td class="num">{{ s.advisories }}</td>
+          <td class="small">{% if !s.checked %}<span class="hint">non faite</span>{% else if s.problems.is_empty() %}faite{% else %}<span class="st-failed">{{ s.problems }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

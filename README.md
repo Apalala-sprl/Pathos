@@ -76,21 +76,21 @@ deployment files.
 
 ```bash
 mkdir -p ~/pathos && cd ~/pathos
-docker run --rm ghcr.io/apalala-sprl/pathos:2.0.3 compose     > docker-compose.yml
-docker run --rm ghcr.io/apalala-sprl/pathos:2.0.3 env-example > .env
+docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 compose     > docker-compose.yml
+docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 env-example > .env
 ```
 
 Generate the instance key and write it into `.env`:
 
 ```bash
-sed -i "s|^PATHOS_SECRET_KEY=.*|PATHOS_SECRET_KEY=$(docker run --rm ghcr.io/apalala-sprl/pathos:2.0.3 gen-key)|" .env
+sed -i "s|^PATHOS_SECRET_KEY=.*|PATHOS_SECRET_KEY=$(docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 gen-key)|" .env
 ```
 
 Create the database password (read by the `db` service and by Pathos, uid 65532; keep the
 folder private):
 
 ```bash
-docker run --rm ghcr.io/apalala-sprl/pathos:2.0.3 gen-key > db-password && chmod 644 db-password
+docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 gen-key > db-password && chmod 644 db-password
 ```
 
 Then edit `.env` and set at least:
@@ -122,7 +122,7 @@ Change the version in `PATHOS_IMAGE` (in `.env`), then:
 docker compose pull && docker compose up -d
 ```
 
-The database schema is migrated automatically. Pin a version (`2.0.3`) rather than
+The database schema is migrated automatically. Pin a version (`2.1.1`) rather than
 `latest`.
 
 ### From 1.x (SQLite) to 2.0 (PostgreSQL)
@@ -134,7 +134,7 @@ The database schema is migrated automatically. Pin a version (`2.0.3`) rather th
 **In one command**, in the folder holding `docker-compose.yml` and `.env`:
 
 ```bash
-docker run --rm ghcr.io/apalala-sprl/pathos:2.0.3 upgrade > upgrade.sh && sh upgrade.sh
+docker run --rm ghcr.io/apalala-sprl/pathos:2.1.1 upgrade > upgrade.sh && sh upgrade.sh
 ```
 
 The script stops 1.x, copies `/data` aside, writes the 2.x `docker-compose.yml` (Pathos +
@@ -402,6 +402,32 @@ Java/Kotlin/Scala, Go, C#, PHP, Ruby, Rust. Vulnerable function names come from 
 advisory (e.g. `yaml.load`, `ObjectMapper.readValue`); they are matched by name, without
 type resolution: strong hints, not proof. Up to 5,000 files per project, 1 MB per file.
 
+### Automatic pre-treatment
+
+At the top of each CVE card, Pathos proposes a decision from what it already knows, without
+an LLM, with a confidence score. For each image or machine it shows where the package was found
+(ECS, Lambda, machine), its layer (OS, container, application), what was looked for, whether it
+was found, and the proposal for that occurrence:
+
+| Rule | Proposal | Confidence |
+|---|---|---|
+| the description names only Windows or macOS, the target runs Linux (or the reverse for a machine) | not exploitable | 90 % with "only", 75 % otherwise |
+| kernel package (`linux-libc-dev`, `kernel-headers`…) in a container image | not exploitable | 90 % (75 % if the CVE does not say "kernel") |
+| binary analysis: a vulnerable function is called | to mitigate | 90 % (80 % by another library) |
+| binary analysis: library bundled, used by no class of the archive | not exploitable | 85 % (70 % without its exact classes) |
+| web server (Tomcat, Jetty, nginx…) of an image that only runs as a Lambda function | not exploitable | 70 % (55 % when embedded in the application) |
+| code analysis: called / imported / absent from the source | to mitigate 85 % / 55 % · not exploitable 45 % | lowered when files were skipped |
+
+Any proof of use wins over proofs of non-use, and the CVE is proposed *not exploitable* only
+when every occurrence is ruled out, at the confidence of the weakest. Source code alone stays
+low: code added at build time (framework, generated code) is not in the repository; the binary
+analysis reads what actually runs.
+
+*Administration › Options › Automatic pre-treatment* sets a threshold (0 = never, the default):
+from that confidence the proposal becomes the CVE's decision, signed *Pathos (pré-traitement)*
+with its justification, after each scan and each code or binary analysis. A human decision is
+never replaced, and an automatic decision whose proposal no longer holds goes back to the debt.
+
 ## Organisations, profiles and directories
 
 One Pathos serves several organisations (customers, subsidiaries). Each one has its own
@@ -442,6 +468,40 @@ machine, otherwise from the organisation's sources (OSV.dev: Debian, Ubuntu, Alp
 Alma). The page shows a collapsible Machine › Container › Image table, linked to the SBOMs of
 the images, and a Mermaid architecture diagram. Windows machines are reached through OpenSSH
 for Windows.
+
+**Applications.** *Applications* groups what makes up an application: code projects, image
+repositories (by name or by a prefix rule such as `portal/*`), containers, machines (one by
+one, or every machine of a Defender group) and SBOMs. An application carries an
+**importance** (1 to 10) and an **exposure** (Internet, restricted Internet, Intranet,
+restricted network, air gap); the code, images, containers and machines attached to it
+inherit them (the riskiest application when there are several), and each can **override**
+them: a container published behind a proxy becomes restricted Internet, a machine put in air
+gap caps its containers. An element no application reaches carries its **own values**,
+otherwise the organisation's default (5, Internet, set in *Administration › Organisation*)
+flagged « à classer ». Every value shown says where it comes from. An application's sheet
+shows its Code › Image › Container › Machine tree, its open CVEs and a link to the
+vulnerability list filtered on it (`/?application=<id>`, export included). Every
+classification, link or override is written to the audit journal with the old and new value.
+Rights come under an *Applications* domain; overriding a container or a machine comes under
+the *Machines* domain.
+
+**Risk factor.** The vulnerability list has a **Risk** column (0–100), sortable and
+filterable, after EPSS: for each occurrence (image repository or Defender machine), the
+effective importance and exposure of the element it is evaluated on (the containers running
+the image, their maximum; else the image; the machine) are combined with the displayed CVSS:
+`100 × (I/10) × (C/Cmax) × CVSS/10` by default, so a MEDIUM on a critical application exposed
+to the Internet comes before a HIGH on an air-gapped internal tool. A CVE's score is the
+maximum of its open occurrences (of all, greyed, when every one is treated), within the
+entity, label or application chosen. The tooltip explains it (occurrence, element, values and
+their origin, coefficient, gravity, formula, raw I × C). A score resting on the organisation's
+default classification is flagged « défaut »: `risk_min` never hides it, a banner counts these
+CVEs and links to `?context=default`. Organisation administrators choose the formula (product
+or weighted sum), the weights, one coefficient per exposure (5, 4, 3, 2, 1 by default), the
+share of the CVSS and the default sort (severity or risk) on *Administration › Organisation*,
+with a preview; every change is audited. The CSV export adds `risque`, `risque_actif` and
+`risque_par_defaut`; `GET /api/v1/cves` and the CVE card give the score and, per occurrence,
+the element, the values and their origin. The *Images* page shows each repository's effective
+values with a link to classify or attach it.
 
 **Dashboard and labels.** *Tableau de bord* shows the organisation's indicators (open CVEs,
 untriaged, debt, triaged share, debt with an exploit or a fix, new CVEs, vulnerable SBOM
@@ -578,16 +638,8 @@ with the tags `X.Y.Z`, `X.Y`, `X` and `latest`. The OCI labels `org.opencontaine
 `org.opencontainers.image.revision` identify the release and the source commit:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/apalala-sprl/pathos:2.0.3
+docker buildx imagetools inspect ghcr.io/apalala-sprl/pathos:2.1.1
 ```
-
-## SBOM
-
-The [`SBOM/`](SBOM/) directory holds one CycloneDX 1.6 SBOM per released version
-(`pathos-X.Y.Z.cdx.json.gz`, read it with `zcat`). Each one lists every crate of the dependency
-graph and, for each crate, the **functions actually present in the binary**, read from its
-DWARF debug information: you can check whether a vulnerable function of a dependency ships at
-all. Versions up to 2.1.1 were rebuilt from their source tag; see [`SBOM/README.md`](SBOM/README.md).
 
 ## License
 

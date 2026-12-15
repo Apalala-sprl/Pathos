@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Sources de vulnérabilités</h1>
+    <p class="page-lead">Bases interrogées pour trouver les vulnérabilités des composants (SBOM, paquets des machines). Chaque source est décrite par un descripteur YAML ; l'organisation choisit celles qu'elle utilise et peut donner un miroir. Les avis lus sont des données publiques, mises en cache 48 h.</p>
+  </div>
+</section>
+{% let admin_tab = "sources" %}
+{% include "_admin_nav.html" %}
+
+{% if !lookup %}<p class="alert warn">PATHOS_ADVISORY_LOOKUP=false : aucune source n'est interrogée.</p>{% endif %}
+<section class="card">
+  <div class="card-bar row-head"><span>Sources</span><span class="count">{{ sources.len() }}</span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Source</th><th>Adresse</th><th>Active</th><th>Miroir (https)</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for s in sources %}
+        <tr data-source="{{ s.id }}">
+          <td class="strong">{{ s.name }} <span class="mono small hint">{{ s.id }}</span>{% if s.provided %} <span class="hint">(fournie)</span>{% endif %}</td>
+          <td class="mono small">{{ s.base_url }}</td>
+          <td><input type="checkbox" name="enabled"{% if s.enabled %} checked{% endif %}{% if !can_write %} disabled{% endif %} aria-label="Source active"></td>
+          <td><input name="mirror" value="{{ s.mirror }}" placeholder="—" spellcheck="false"{% if !can_write %} disabled{% endif %}></td>
+          <td class="row-actions">
+            {% if can_write %}<button type="button" data-action="source-save">Enregistrer</button>{% endif %}
+            <button type="button" data-action="source-test">Tester…</button>
+            {% if platform && !s.provided %}<button type="button" class="danger" data-action="source-remove">Retirer</button>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if platform %}
+<section class="card">
+  <div class="card-bar">Ajouter une source (descripteur YAML)</div>
+  <form class="card-body settings-form" data-form="new-source">
+    <label class="field"><span>Descripteur</span><textarea name="yaml" rows="14" spellcheck="false" class="mono" placeholder="id: …&#10;name: …&#10;base_url: https://…&#10;query: …"></textarea></label>
+    <div class="actions"><button type="submit" class="primary">Ajouter</button></div>
+    <p class="hint">Format : celui de la source OSV.dev fournie (adresse https, appel par lot avec gabarit {purl} / {version}, chemins des résultats et des identifiants, appel de détail, correspondance des champs). Le descripteur est vérifié avant d'être accepté.</p>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

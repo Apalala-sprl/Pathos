@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% macro node(t, write) %}<span class="tag">{{ t.level }}</span> <span class="mono">{{ t.label }}</span>{% if t.label != t.key %} <span class="hint small mono">{{ t.key }}</span>{% endif %} <span class="pill {{ t.mark_class }}">{{ t.mark }}</span>{% if !t.rule.is_empty() %} <span class="hint small">règle <span class="mono">{{ t.rule }}</span></span>{% endif %}{% if !t.values.is_empty() %} <span class="small">{{ t.values }}</span>{% endif %} <span class="hint small">{{ t.origin }}</span>{% if write && !t.detach_key.is_empty() %} <button type="button" class="small" data-action="application-unlink" data-level="{{ t.detach_level }}" data-key="{{ t.detach_key }}">Détacher{% if !t.rule.is_empty() %} la règle{% endif %}</button>{% endif %}{% if !t.edit.level.is_empty() %} <button type="button" class="small" data-action="context-override" data-level="{{ t.edit.level }}" data-key="{{ t.edit.key }}" data-label="{{ t.edit.label }}" data-importance="{{ t.edit.importance }}" data-exposure="{{ t.edit.exposure }}" data-own="{{ t.edit.own }}">{% if t.edit.own %}Valeurs propres{% else %}Surcharger{% endif %}</button>{% endif %}{% endmacro %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin"><a href="/applications">Applications</a><span aria-hidden="true">/</span><strong>{{ app.name }}</strong></nav>
+<section class="page-head">
+  <div>
+    <h1>{{ app.name }}</h1>
+    <p class="page-lead">{{ values }} <span class="hint">({{ origin }})</span>{% if !app.description.is_empty() %} · {{ app.description }}{% endif %}</p>
+    <p class="hint small">CVE ouvertes : {% include "_app_severities.html" %} · <a href="/?application={{ app.id }}">Voir dans la liste</a> · {{ counts.code }} code(s), {{ counts.image }} image(s), {{ counts.container }} conteneur(s), {{ counts.machine }} machine(s), {{ counts.sbom }} SBOM.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Classification</div>
+  <form class="card-body settings-form" data-form="application" data-application="{{ app.id }}" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" value="{{ app.name }}" required maxlength="120"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Description</span><input name="description" value="{{ app.description }}" maxlength="2000"{% if !can_write %} disabled{% endif %}></label>
+    <label class="field"><span>Importance</span>
+      <select name="importance"{% if !can_write %} disabled{% endif %}><option value="">Défaut de l'organisation ({{ defaults.importance }})</option>{% for c in importances %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <label class="field"><span>Exposition</span>
+      <select name="exposure"{% if !can_write %} disabled{% endif %}><option value="">Défaut de l'organisation ({{ defaults.exposure.label() }})</option>{% for c in exposures %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <p class="hint">Modifiée par {{ app.changed_by }} le {{ app.changed_at|truncate(16) }} · créée par {{ app.created_by }}.</p>
+    {% if can_write %}<div class="actions">
+      <button type="submit" class="primary">Enregistrer</button>
+      <button type="button" class="danger" data-action="application-delete" data-name="{{ app.name }}">Supprimer l'application</button>
+    </div>{% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-bar">Éléments rattachés <span class="hint small">Code › Image › Conteneur › Machine</span></div>
+  {% if tree.is_empty() %}
+  <div class="empty-state">
+    <p>Rien n'est rattaché à cette application : son code, ses images, conteneurs et machines prennent leurs valeurs propres ou le défaut de l'organisation.</p>
+    <p class="hint">Aucune vulnérabilité ne lui est donc attribuée : ce n'est pas qu'elle n'en a pas.</p>
+    {% if can_write %}<p class="hint"><a href="#rattacher">Rattachez</a> un projet de code, un dépôt d'images (ou une règle comme <span class="mono">portal/*</span>), un conteneur ou une machine ci-dessous, ou partez des <a href="/applications">suggestions de la liste des applications</a>.</p>{% endif %}
+  </div>
+  {% else %}
+  <ul class="card-body tree app-tree">
+    {% for t in tree %}{% if t.kind == "open" %}<li><details open><summary>{% call node(t, can_write) %}</summary><ul>
+    {% else if t.kind == "close" %}</ul></details></li>
+    {% else %}<li>{% call node(t, can_write) %}</li>
+    {% endif %}{% endfor %}
+  </ul>
+  <p class="card-body hint small">« direct » : rattaché sur cette fiche ; « relevé » : obtenu par les liens de code et les scans ; « absent » : rattaché mais introuvable dans les données courantes (le lien reste).</p>
+  {% endif %}
+  {% if can_write %}
+  <form class="card-body settings-form" id="rattacher" data-form="application-link" data-application="{{ app.id }}" autocomplete="off">
+    <label class="field"><span>Niveau</span>
+      <select name="level">{% for c in levels %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+    </label>
+    <label class="field"><span>Élément (clé exacte, ou règle de préfixe comme portal/* pour le code et les images)</span><input name="key" list="application-candidates" required maxlength="300" spellcheck="false" value="{{ prefill_key }}"></label>
+    <datalist id="application-candidates"></datalist>
+    <div class="actions"><button type="submit" class="primary">Rattacher</button></div>
+  </form>
+  {% endif %}
+</section>
+
+{% if !tree.is_empty() %}
+<section class="card">
+  <div class="card-bar row-head"><span>Vulnérabilités ouvertes les plus graves</span><a class="small" href="/?application={{ app.id }}">Voir dans la liste</a></div>
+  {% if cves.is_empty() %}<p class="empty">Aucune CVE ouverte sur les dépôts et machines rattachés, dans votre périmètre.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>CVE</th><th>Sévérité</th><th>Trouvée sur</th></tr></thead>
+      <tbody>
+        {% for c in cves %}
+        <tr>
+          <td class="mono small"><a href="/?q={{ c.cve|urlencode }}&amp;application={{ app.id }}">{{ c.cve }}</a></td>
+          <td><span class="pill {{ c.sev_class }}">{{ c.severity }}</span></td>
+          <td class="small">{% for p in c.places %}<div class="mono">{{ p }}</div>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>SBOM rattachés</span><span class="count">{{ sboms.len() }}</span></div>
+  {% if sboms.is_empty() %}<p class="empty">Aucun SBOM : un SBOM « application » envoyé sous le nom de l'application s'y rattache seul ; un autre se rattache au niveau « SBOM applicatif ».</p>{% else %}
+  <ul class="card-body tree">
+    {% for s in sboms %}<li><span class="tag">{{ s.kind }}</span> {% if let Some(id) = s.id %}<a href="/sbom/{{ id }}" class="mono">{{ s.asset }}</a>{% else %}<span class="mono">{{ s.asset }}</span>{% endif %} <span class="pill {% if !s.present %}st-warn{% else if s.direct %}st-ok{% else %}muted{% endif %}">{% if !s.present %}absent{% else if s.direct %}direct{% else %}relevé{% endif %}</span>{% if can_write && s.direct %} <button type="button" class="small" data-action="application-unlink" data-level="sbom" data-key="{{ s.asset }}">Détacher</button>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

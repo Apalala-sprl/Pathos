@@ -1,0 +1,10 @@
+{% if pager.total > 0 %}
+<nav class="pager" aria-label="Pagination">
+  <span class="hint">{{ pager.from }}–{{ pager.to }} sur {{ pager.total }}</span>
+  <span class="actions">
+    {% if let Some(prev) = pager.prev %}<a class="button" href="{{ prev }}">‹ Précédent</a>{% else %}<span class="button disabled" aria-disabled="true">‹ Précédent</span>{% endif %}
+    <span class="pager-page">{{ pager.page }} / {{ pager.pages }}</span>
+    {% if let Some(next) = pager.next %}<a class="button" href="{{ next }}">Suivant ›</a>{% else %}<span class="button disabled" aria-disabled="true">Suivant ›</span>{% endif %}
+  </span>
+</nav>
+{% endif %}

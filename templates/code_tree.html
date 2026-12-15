@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block scripts %}{% if readme_html.contains("<pre class=\"mermaid\">") %}<script src="/static/mermaid.min.js?v={{ layout.v }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<nav class="code-crumbs" aria-label="Chemin">
+  <a href="/code">Code</a>
+  {% for c in crumbs %}<span aria-hidden="true">/</span><a href="{{ c.1 }}">{{ c.0 }}</a>{% endfor %}
+</nav>
+
+<section class="code-status{% if index.running %} running{% endif %}"{% if index.running %} data-index-running="1"{% endif %}>
+  <span>{{ project.source }} · {% if index.running %}<span class="spinner" aria-hidden="true"></span> {% endif %}{{ index.text }}</span>
+  <span class="actions">
+    <button type="button" class="small" data-action="code-index" data-project="{{ project.key }}"{% if index.running %} disabled{% endif %}>Mettre à jour</button>
+    <button type="button" class="small" data-action="code-index" data-project="{{ project.key }}" data-force="1"{% if index.running %} disabled{% endif %} title="Relire tous les fichiers, même inchangés">Tout relire</button>
+  </span>
+  {% if let Some(e) = index.error %}<div class="alert danger">{{ e }}</div>{% endif %}
+</section>
+
+<section class="card">
+  {% include "_code_search_form.html" %}
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Fichiers</span><span class="count">{{ entries.len() }}</span></div>
+  {% if entries.is_empty() %}
+  <p class="empty">{% if project.files == 0 %}Arborescence inconnue : lancez « Mettre à jour » pour indexer ce projet.{% else %}Dossier vide.{% endif %}</p>
+  {% else %}
+  <ul class="code-tree">
+    {% if let Some(up) = parent %}<li><a href="{{ up }}" class="dir">..</a></li>{% endif %}
+    {% for e in entries %}
+    <li>{% if e.entry.is_dir %}<a href="{{ e.url }}" class="dir">{{ e.entry.name }}/</a> <span class="hint small">{{ e.entry.count }} fichier(s)</span>{% else %}<a href="{{ e.url }}" class="file">{{ e.entry.name }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if !readme_name.is_empty() %}
+<section class="card">
+  <div class="card-bar">{{ readme_name }}</div>
+  {% if let Some(e) = readme_error %}<p class="card-body st-failed">{{ e }}</p>{% else %}<article class="card-body markdown">{{ readme_html|safe }}</article>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

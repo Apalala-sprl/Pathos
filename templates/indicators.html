@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Indicateurs</h1>
+    <p class="page-lead">Les indicateurs du tableau de bord et les étiquettes posées sur les actifs (dépôts d'images, applications, machines), qui servent à filtrer les CVE et les indicateurs.</p>
+  </div>
+</section>
+{% let admin_tab = "indicators" %}
+{% include "_admin_nav.html" %}
+
+<section class="card">
+  <div class="card-bar row-head"><span>Indicateurs</span><span class="count">{{ kpis.len() }}</span></div>
+  {% if kpis.is_empty() %}<p class="empty">Aucun indicateur.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Nom</th><th>Mesure</th><th>Filtre</th><th>Cible</th>{% if manage %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for k in kpis %}
+        <tr data-kpi="{{ k.id }}">
+          <td>{{ k.name }}</td><td>{{ k.metric_name() }}</td>
+          <td>{% if let Some(s) = k.severity %}{{ s }}{% endif %}{% if let Some(l) = k.label %} <span class="tag">{{ l }}</span>{% endif %}</td>
+          <td>{{ k.target_text() }}</td>
+          {% if manage %}<td class="row-actions">
+            <button type="button" class="small" data-action="kpi-up" aria-label="Avancer">↑</button>
+            <button type="button" class="small" data-action="kpi-down" aria-label="Reculer">↓</button>
+            <button type="button" class="danger" data-action="kpi-remove">Retirer</button>
+          </td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if manage %}
+  <form class="card-body settings-form" data-form="new-kpi" autocomplete="off">
+    <label class="field"><span>Nom</span><input name="name" required maxlength="80"></label>
+    <label class="field"><span>Mesure</span><select name="metric">{% for m in metrics %}<option value="{{ m.0 }}">{{ m.1 }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Sévérité</span><select name="severity"><option value="">Toutes</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+    <label class="field"><span>Étiquette (clé=valeur)</span><input name="label" maxlength="129" spellcheck="false" placeholder="équipe=paiement"></label>
+    <label class="field"><span>Cible</span><input name="target" type="number" step="any"></label>
+    <label class="field"><span>Sens</span><select name="lower"><option value="1">plus bas est mieux</option><option value="0">plus haut est mieux</option></select></label>
+    <div class="actions"><button type="submit" class="primary">Ajouter l'indicateur</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Étiquettes</span><span class="count">{{ labels.len() }}</span></div>
+  {% if labels.is_empty() %}<p class="empty">Aucune étiquette.</p>{% else %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Actif</th><th>Type</th><th>Étiquette</th><th>Source</th>{% if can_label %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for l in labels %}
+        <tr data-kind="{{ l.asset_kind }}" data-asset="{{ l.asset_key }}" data-key="{{ l.key }}">
+          <td class="mono small">{{ l.asset_key }}</td><td>{{ l.asset_kind }}</td><td><span class="tag">{{ l.key }}={{ l.value }}</span></td><td>{{ l.source }}</td>
+          {% if can_label %}<td class="row-actions">{% if l.source == "saisie" %}<button type="button" class="danger" data-action="label-remove">Retirer</button>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if can_label %}
+  <form class="card-body settings-form" data-form="new-label" autocomplete="off">
+    <label class="field"><span>Type d'actif</span><select name="kind"><option value="repository">dépôt d'images</option><option value="application">application</option><option value="machine">machine</option></select></label>
+    <label class="field"><span>Actif</span><input name="asset" required maxlength="256" spellcheck="false" placeholder="acme/api"></label>
+    <label class="field"><span>Clé</span><input name="key" required maxlength="64"></label>
+    <label class="field"><span>Valeur</span><input name="value" required maxlength="64"></label>
+    <div class="actions"><button type="submit" class="primary">Étiqueter</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>GitLab</h1>
+    <p class="page-lead">Connexion de Pathos à GitLab, en lecture seule : une seconde source pour lire le code des projets qui produisent les images, utile quand SonarQube ne répond pas ou n'indexe pas un projet. Les projets se lient aux images dans <a href="/projects">Projets</a>.</p>
+  </div>
+</section>
+{% let admin_tab = "gitlab" %}
+{% include "_admin_nav.html" %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Connexion</div>
+    <form class="card-body stack" data-form="gitlab" autocomplete="off">
+      <label class="field"><span>URL du serveur</span>
+        <input name="url" type="url" required maxlength="512" value="{{ url }}" placeholder="https://gitlab.exemple.be" spellcheck="false" autocomplete="off" data-default="https://gitlab.com" data-remember="gitlab" data-stored="{{ present }}">
+      </label>
+      <label class="field"><span>Jeton d'accès{% if present %} <span class="hint">(laisser vide pour garder le jeton enregistré)</span>{% endif %}</span>
+        <input name="token" type="password" maxlength="512" autocomplete="new-password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false"{% if !present %} required{% endif %} placeholder="glpat-…">
+      </label>
+      <label class="chip-check"><input type="checkbox" name="insecure_tls"{% if insecure_tls %} checked{% endif %}><span>Ne pas vérifier le certificat du serveur</span></label>
+      <p class="hint">Seulement pour un certificat auto-signé ou d'une autorité inconnue de Pathos. Sans vérification, quiconque se place sur le chemin peut lire le jeton : préférez ajouter l'autorité (<code>PATHOS_EXTRA_CA_FILE</code>).</p>
+      <div class="actions">
+        <button type="submit" class="primary">Vérifier et enregistrer</button>
+        {% if present %}
+        <button type="button" data-action="gitlab-test">Tester</button>
+        <button type="button" class="danger" data-action="gitlab-clear">Effacer</button>
+        {% endif %}
+      </div>
+      <p class="hint">Pathos vérifie l'URL et le jeton auprès de GitLab avant de les enregistrer. Le jeton est chiffré avec la clé d'instance et n'est jamais renvoyé par l'interface ni l'API. Le proxy (<code>HTTPS_PROXY</code>) et la CA d'entreprise (<code>PATHOS_EXTRA_CA_FILE</code>) s'appliquent comme pour AWS.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">État</div>
+    <div class="card-body stack">
+      {% if present %}
+      <dl class="kv">
+        <dt>Serveur</dt><dd class="mono">{{ url }}</dd>
+        <dt>Version</dt><dd class="mono">{{ server_version }}</dd>
+        <dt>Compte</dt><dd class="mono">{{ user }}</dd>
+        <dt>Vérifié</dt><dd>{{ validated }} UTC</dd>
+        {% if insecure_tls %}<dt>Certificat</dt><dd><span class="pill st-danger">non vérifié</span></dd>{% endif %}
+      </dl>
+      {% else %}
+      <p class="hint">Aucune connexion enregistrée.</p>
+      {% endif %}
+      <p><strong>Droits du jeton</strong> — lecture seule, rien d'autre :</p>
+      <ul class="hint">
+        <li><strong>Type</strong> : de préférence un <em>jeton d'accès de groupe</em> sur le groupe qui contient les projets (il crée un compte robot dédié), sinon un jeton personnel d'un compte de service.</li>
+        <li><strong>Portée</strong> : <code>read_api</code> uniquement. Elle permet de lister les projets, parcourir l'arborescence et lire les fichiers. Ni <code>api</code>, ni <code>write_repository</code>.</li>
+        <li><strong>Rôle</strong> : <em>Reporter</em> sur les projets (ou le groupe). <em>Guest</em> ne suffit pas pour lire le code d'un projet privé.</li>
+        <li><strong>Expiration</strong> : GitLab impose une date ; notez-la pour renouveler le jeton à temps (Pathos affichera une erreur 401 une fois expiré).</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Réseau</h1>
+    <p class="page-lead">Ce que le conteneur Pathos voit du réseau : proxy configuré, résolution DNS, connexion TCP et requête HTTP(S), en direct et via le proxy. Seul le code de réponse est conservé, jamais le contenu.</p>
+  </div>
+</section>
+{% let admin_tab = "network" %}
+{% include "_admin_nav.html" %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-bar">Configuration vue par le conteneur</div>
+    <div class="card-body stack">
+      <dl class="kv">
+        {% for (name, value) in variables %}<dt>{{ name }}</dt><dd class="mono">{{ value }}</dd>{% endfor %}
+        <dt>CA en plus</dt><dd class="mono">{{ extra_ca }}</dd>
+      </dl>
+      <p class="hint">Variables lues au démarrage du conteneur (<code>.env</code> du compose) ; les identifiants du proxy sont masqués. Dans un conteneur, <code>127.0.0.1</code> et <code>localhost</code> désignent le conteneur lui-même : un proxy de la machine hôte se joint par <code>host.docker.internal</code> ou son adresse IP.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-bar">Tester</div>
+    <form class="card-body stack" data-form="network" autocomplete="off">
+      <label class="field"><span>Cibles <span class="hint">— une par ligne, {{ max_targets }} au maximum ; URL http(s), nom d'hôte ou adresse IP</span></span>
+        <textarea name="targets" rows="7" spellcheck="false" class="mono">{{ defaults }}</textarea>
+      </label>
+      <div class="actions"><button type="submit" class="primary">Lancer les tests</button></div>
+      <p class="hint">Par défaut : les services AWS utilisés par Pathos (SSO, STS, Inspector) et SonarQube. La base PostgreSQL est toujours testée en premier (DNS, TCP, TLS proposé), sans connexion ni mot de passe. Même test en ligne de commande : <code>docker compose exec pathos pathos net-check [url…]</code>.</p>
+    </form>
+  </section>
+</div>
+
+<div id="net-results" aria-live="polite"></div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Diagnostic</h1>
+    <p class="page-lead">Rapport pour le support : version, configuration, derniers scans, état des identifiants et journal récent. <strong>Les secrets, identifiants de clés, numéros de compte AWS et adresses e-mail sont masqués</strong> ; relisez-le avant de l'envoyer. Rien n'est transmis automatiquement.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/diagnostic">Actualiser</a>
+    <a class="button primary" href="/diagnostic/pathos-diagnostic.txt">Télécharger le rapport</a>
+    <button type="button" data-action="copy-report">Copier</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar">Signaler un problème</div>
+  <div class="card-body stack">
+    <ol class="steps">
+      <li>Téléchargez le rapport (<code>pathos-diagnostic.txt</code>).</li>
+      {% if let Some(link) = mailto %}
+      <li><a class="button" href="{{ link }}">Écrire au support</a> <span class="hint">({{ support_email }}) — le message s'ouvre dans votre messagerie ; décrivez le problème et joignez le rapport.</span></li>
+      {% endif %}
+      {% if let Some(url) = support_url %}
+      <li><a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">Ouvrir un ticket</a> <span class="hint">— joignez le rapport ou collez-le dans le ticket.</span></li>
+      {% endif %}
+      {% if mailto.is_none() && support_url.is_none() %}
+      <li>Envoyez-le à votre contact Apalala avec une description du problème. <span class="hint">(Aucune adresse de support configurée : <code>PATHOS_SUPPORT_EMAIL</code> / <code>PATHOS_SUPPORT_URL</code>.)</span></li>
+      {% endif %}
+    </ol>
+    <p class="hint">Si l'interface est inaccessible : <code>docker compose exec pathos pathos diagnostic &gt; pathos-diagnostic.txt</code> (sans le journal) et <code>docker compose logs --tail=500 pathos</code>. Pour plus de détails dans le journal, <code>PATHOS_LOG=debug</code> puis redémarrage.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-bar row-head"><span>Aperçu du rapport</span><span class="hint">expurgé</span></div>
+  <pre class="code-block report" id="diagnostic-report">{{ report }}</pre>
+</section>
+{% endblock %}
