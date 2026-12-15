@@ -581,6 +581,14 @@ with the tags `X.Y.Z`, `X.Y`, `X` and `latest`. The OCI labels `org.opencontaine
 docker buildx imagetools inspect ghcr.io/apalala-sprl/pathos:2.0.3
 ```
 
+## SBOM
+
+The [`SBOM/`](SBOM/) directory holds one CycloneDX 1.6 SBOM per released version
+(`pathos-X.Y.Z.cdx.json.gz`, read it with `zcat`). Each one lists every crate of the dependency
+graph and, for each crate, the **functions actually present in the binary**, read from its
+DWARF debug information: you can check whether a vulnerable function of a dependency ships at
+all. Versions up to 2.1.1 were rebuilt from their source tag; see [`SBOM/README.md`](SBOM/README.md).
+
 ## License
 
 Pathos is licensed under the [PolyForm Shield License 1.0.0](LICENSE.md).
